@@ -14,7 +14,9 @@ export async function fetchUpcomingEvents(
   const response = await fetchImpl("/api/calendar/events", {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
-  if (!response.ok) return [];
-  const data = (await response.json().catch(() => null)) as { events?: UpcomingEvent[] } | null;
-  return data?.events || [];
+  if (response.status === 401) return [];
+  if (!response.ok) throw new Error(`Calendar request failed (${response.status})`);
+  const data = (await response.json()) as { events?: UpcomingEvent[] } | null;
+  if (!Array.isArray(data?.events)) throw new Error("Invalid calendar response");
+  return data.events;
 }

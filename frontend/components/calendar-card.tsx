@@ -5,17 +5,21 @@ import { Calendar, Clock, MapPin, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { readAuthToken } from "@/lib/auth-client";
+import { isDemoMode } from "@/lib/demo";
 import { fetchUpcomingEvents, type UpcomingEvent } from "@/lib/calendar-client";
 
 export default function CalendarCard() {
   const [events, setEvents] = useState<UpcomingEvent[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(!isDemoMode);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
+    if (isDemoMode) return;
     const fetchEvents = async () => {
       try {
         setEvents(await fetchUpcomingEvents(readAuthToken(window.sessionStorage)));
       } catch (error) {
+        setLoadError(true);
         console.error("Failed to fetch calendar events:", error);
       } finally {
         setIsLoading(false);
@@ -68,11 +72,19 @@ export default function CalendarCard() {
 
       {/* Events List */}
       <div className="space-y-3">
-        {isLoading ? (
+        {isDemoMode ? (
+          <div className="text-center py-6 text-gray-500 text-sm">
+            Calendar events are unavailable in the static demo.
+          </div>
+        ) : isLoading ? (
           <div className="space-y-3 animate-pulse">
             {[1, 2].map((i) => (
               <div key={i} className="h-20 bg-gray-50 rounded-xl" />
             ))}
+          </div>
+        ) : loadError ? (
+          <div role="alert" className="text-center py-6 text-gray-700 text-sm">
+            Could not load calendar events. Try again later.
           </div>
         ) : events.length > 0 ? (
           events.slice(0, 3).map((event) => (
