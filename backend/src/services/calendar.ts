@@ -103,35 +103,30 @@ export class CalendarService {
     startDate: Date,
     endDate: Date
   ): Promise<CalendarEvent[]> {
-    try {
-      const dbEvents = await this.prisma.calendarEvent.findMany({
-        where: {
-          userId,
-          startTime: { lt: endDate },
-          endTime: { gt: startDate }
-        },
-        orderBy: {
-          startTime: 'asc'
-        }
-      });
+    const dbEvents = await this.prisma.calendarEvent.findMany({
+      where: {
+        userId,
+        startTime: { lt: endDate },
+        endTime: { gt: startDate }
+      },
+      orderBy: {
+        startTime: 'asc'
+      }
+    });
 
-      return dbEvents.map(event => ({
-        id: event.id,
-        title: event.title,
-        description: event.description || undefined,
-        startTime: event.startTime,
-        endTime: event.endTime,
-        location: event.location || undefined,
-        attendees: [],
-        status: mapEventStatus(event.status),
-        reminders: [],
-        createdAt: event.createdAt,
-        updatedAt: event.updatedAt
-      }));
-    } catch (error) {
-      console.error('Error getting calendar events:', error);
-      return [];
-    }
+    return dbEvents.map(event => ({
+      id: event.id,
+      title: event.title,
+      description: event.description || undefined,
+      startTime: event.startTime,
+      endTime: event.endTime,
+      location: event.location || undefined,
+      attendees: [],
+      status: mapEventStatus(event.status),
+      reminders: [],
+      createdAt: event.createdAt,
+      updatedAt: event.updatedAt
+    }));
   }
 
   async deleteCalendarEvent(eventId: string): Promise<boolean> {
