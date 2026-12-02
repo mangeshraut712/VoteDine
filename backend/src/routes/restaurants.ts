@@ -126,8 +126,8 @@ export async function restaurantRoutes(
         fastify.prisma.restaurant.findMany({
           where,
           orderBy: { id: "asc" },
-          skip: params.offset || 0,
-          take: params.limit || 20,
+          skip: params.offset,
+          take: params.limit,
         }),
         fastify.prisma.restaurant.count({ where }),
       ]);

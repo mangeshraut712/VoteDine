@@ -31,7 +31,9 @@ describe("restaurant search database fallback", () => {
     expect(restaurant.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ skip: 20, take: 20, orderBy: { id: "asc" } }),
     );
-    expect(restaurant.count).toHaveBeenCalledWith({ where: restaurant.findMany.mock.calls[0][0].where });
+    // count() must filter exactly like the page query, or the total will not match the pages
+    const { where } = restaurant.findMany.mock.calls[0][0];
+    expect(restaurant.count).toHaveBeenCalledWith({ where });
     expect(body.source).toBe("database");
     expect(body.total).toBe(57);
   });
