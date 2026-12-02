@@ -87,4 +87,58 @@ describe("room socket errors", () => {
     expect(screen.getByRole("alert").textContent).toContain("Failed to vote");
     expect(screen.queryByRole("heading", { name: "Error" })).toBeNull();
   });
+
+  it("clears the socket error after a later vote update", async () => {
+    render(<RoomClient id="room-1" />);
+    expect(await screen.findByRole("heading", { name: "Friday Night" })).toBeTruthy();
+
+    act(() => {
+      socketHarness.emit("error", { message: "Failed to vote" });
+    });
+    expect(screen.getByRole("alert").textContent).toContain("Failed to vote");
+
+    act(() => {
+      socketHarness.emit("vote-updated", { restaurantId: 1, votes: 9 });
+    });
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("9")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Friday Night" })).toBeTruthy();
+  });
+
+  it("clears the socket error after a restaurant is added", async () => {
+    render(<RoomClient id="room-1" />);
+    expect(await screen.findByRole("heading", { name: "Friday Night" })).toBeTruthy();
+
+    act(() => {
+      socketHarness.emit("error", { message: "Failed to add restaurant" });
+    });
+    expect(screen.getByRole("alert").textContent).toContain("Failed to add restaurant");
+
+    act(() => {
+      socketHarness.emit("restaurant-added", {
+        restaurant: { id: 8, name: "Harbor Ramen", cuisine: "Japanese" },
+      });
+    });
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Harbor Ramen")).toBeTruthy();
+  });
+
+  it("does not bring back a socket error after leaving the room and returning", async () => {
+    const view = render(<RoomClient id="room-1" />);
+    expect(await screen.findByRole("heading", { name: "Friday Night" })).toBeTruthy();
+
+    act(() => {
+      socketHarness.emit("error", { message: "Failed to vote" });
+    });
+    expect(screen.getByRole("alert").textContent).toContain("Failed to vote");
+
+    view.rerender(<RoomClient id="room-2" />);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    view.rerender(<RoomClient id="room-1" />);
+    expect(await screen.findByRole("heading", { name: "Friday Night" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });

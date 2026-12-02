@@ -51,6 +51,11 @@ export default function RoomClient({ id }: { id: string }) {
   const [roomState, setRoomState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [socketError, setSocketError] = useState<{ roomId: string; message: string } | null>(null);
+  const [socketErrorRoomId, setSocketErrorRoomId] = useState(id);
+  if (socketErrorRoomId !== id) {
+    setSocketErrorRoomId(id);
+    setSocketError(null);
+  }
   const visibleSocketError = socketError?.roomId === id ? socketError.message : null;
   const [copied, setCopied] = useState(false);
   const [newRestaurant, setNewRestaurant] = useState("");
@@ -79,7 +84,12 @@ export default function RoomClient({ id }: { id: string }) {
       });
     });
 
+    const dismissSocketError = () => {
+      setSocketError((current) => (current?.roomId === id ? null : current));
+    };
+
     newSocket.on("vote-updated", (data) => {
+      dismissSocketError();
       setRoomState((prev) => {
         if (!prev) return prev;
         return {
@@ -92,6 +102,7 @@ export default function RoomClient({ id }: { id: string }) {
     });
 
     newSocket.on("restaurant-added", (data) => {
+      dismissSocketError();
       setRoomState((prev) => {
         if (!prev) return prev;
         if (prev.restaurants.some((r) => r.id === data.restaurant.id)) return prev;
