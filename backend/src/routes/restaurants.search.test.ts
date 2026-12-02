@@ -38,3 +38,21 @@ describe("restaurant search database fallback", () => {
     expect(body.total).toBe(57);
   });
 });
+
+describe("restaurant search database fallback defaults", () => {
+  it("pages with the default limit when the client sends none", async () => {
+    const restaurant = {
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
+    };
+    const app = await buildApp(restaurant);
+
+    try {
+      await app.inject({ method: "GET", url: "/search?term=pizza" });
+
+      expect(restaurant.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 0, take: 20 }));
+    } finally {
+      await app.close();
+    }
+  });
+});
