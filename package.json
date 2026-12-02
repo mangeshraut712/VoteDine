@@ -32,6 +32,7 @@
     "concurrently": "^9.1.2"
   },
   "overrides": {
+    "ws": "^8.23.0",
     "socket.io-parser": "4.2.7",
     "effect": "3.22.5",
     "@isaacs/brace-expansion": "5.0.1",
@@ -46,7 +47,7 @@
     "deepmerge-ts": "^8.0.2",
     "zod": "^4.6.7",
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.5"
+      "minimatch": "^11.0.8"
     }
   },
   "engines": {
