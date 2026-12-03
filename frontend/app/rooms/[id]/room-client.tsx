@@ -20,6 +20,18 @@ import { demoRoom, isDemoMode } from "@/lib/demo";
 import { readAuthToken } from "@/lib/auth-client";
 import { nextVoteTotal, sumVoteCount } from "@/lib/votes";
 
+function RoomSocketError({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <p
+      role="alert"
+      className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+    >
+      {message}
+    </p>
+  );
+}
+
 interface RoomState {
   name: string;
   code: string;
@@ -38,6 +50,13 @@ export default function RoomClient({ id }: { id: string }) {
   const [isConnected, setIsConnected] = useState(false);
   const [roomState, setRoomState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [socketError, setSocketError] = useState<{ roomId: string; message: string } | null>(null);
+  const [socketErrorRoomId, setSocketErrorRoomId] = useState(id);
+  if (socketErrorRoomId !== id) {
+    setSocketErrorRoomId(id);
+    setSocketError(null);
+  }
+  const visibleSocketError = socketError?.roomId === id ? socketError.message : null;
   const [copied, setCopied] = useState(false);
   const [newRestaurant, setNewRestaurant] = useState("");
 
@@ -65,7 +84,12 @@ export default function RoomClient({ id }: { id: string }) {
       });
     });
 
+    const dismissSocketError = () => {
+      setSocketError((current) => (current?.roomId === id ? null : current));
+    };
+
     newSocket.on("vote-updated", (data) => {
+      dismissSocketError();
       setRoomState((prev) => {
         if (!prev) return prev;
         return {
@@ -78,6 +102,7 @@ export default function RoomClient({ id }: { id: string }) {
     });
 
     newSocket.on("restaurant-added", (data) => {
+      dismissSocketError();
       setRoomState((prev) => {
         if (!prev) return prev;
         if (prev.restaurants.some((r) => r.id === data.restaurant.id)) return prev;
@@ -107,7 +132,7 @@ export default function RoomClient({ id }: { id: string }) {
     });
 
     newSocket.on("error", (err) => {
-      setError(err.message || "An error occurred");
+      setSocketError({ roomId: id, message: err.message || "An error occurred" });
     });
 
     newSocket.on("disconnect", () => {
@@ -251,6 +276,7 @@ export default function RoomClient({ id }: { id: string }) {
     return (
       <div className="min-h-screen bg-white pt-24 pb-16 flex items-center justify-center">
         <div className="text-center" role="status" aria-live="polite">
+          <RoomSocketError message={visibleSocketError} />
           <Loader2 className="w-12 h-12 text-orange-500 animate-spin mx-auto mb-4" />
           <p className="text-gray-500">Loading room...</p>
         </div>
@@ -262,6 +288,7 @@ export default function RoomClient({ id }: { id: string }) {
     <div className="min-h-screen bg-white pt-20 pb-16">
       <div className="container mx-auto px-4">
         <div className="max-w-4xl mx-auto">
+          <RoomSocketError message={visibleSocketError} />
           <div className="flex items-center justify-between mb-8">
             <div>
               <div className="flex items-center gap-2 mb-1">
