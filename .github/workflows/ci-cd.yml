@@ -94,7 +94,15 @@ jobs:
       - name: Run database migrations
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db?schema=public
-        run: cd backend && npx prisma migrate deploy
+        working-directory: backend
+        run: npx prisma migrate deploy
+
+      - name: Smoke test calendar on migrated database
+        timeout-minutes: 2
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db?schema=public
+        working-directory: backend
+        run: node --import tsx scripts/smoke-calendar.ts
 
       - name: Lint & Type Check
         run: |
