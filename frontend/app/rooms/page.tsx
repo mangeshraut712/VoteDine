@@ -16,6 +16,11 @@ export default function RoomsPage() {
   const [activeTab, setActiveTab] = useState<"create" | "join">("create");
   const router = useRouter();
 
+  const selectTab = (tab: "create" | "join") => {
+    setActiveTab(tab);
+    setError(null);
+  };
+
   const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!roomName.trim()) return;
@@ -109,7 +114,8 @@ export default function RoomsPage() {
           {/* Tabs */}
           <div className="flex bg-gray-100 rounded-xl p-1 mb-6">
             <button
-              onClick={() => setActiveTab("create")}
+              type="button"
+              onClick={() => selectTab("create")}
               className={`flex-1 py-2.5 text-sm font-medium rounded-lg transition-colors ${activeTab === "create"
                   ? "bg-white text-gray-900 shadow-sm"
                   : "text-gray-500 hover:text-gray-700"
@@ -118,7 +124,8 @@ export default function RoomsPage() {
               Create Room
             </button>
             <button
-              onClick={() => setActiveTab("join")}
+              type="button"
+              onClick={() => selectTab("join")}
               className={`flex-1 py-2.5 text-sm font-medium rounded-lg transition-colors ${activeTab === "join"
                   ? "bg-white text-gray-900 shadow-sm"
                   : "text-gray-500 hover:text-gray-700"
