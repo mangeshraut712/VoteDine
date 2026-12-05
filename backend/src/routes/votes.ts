@@ -119,12 +119,18 @@ export async function voteRoutes(
         take: limit,
       });
 
-      const restaurantIds = votes.map((vote) => vote.restaurantId);
+      // Retracted votes can leave zero-count rows; these do not rank.
+      const rankedVotes = votes.filter((vote) => (vote._sum.voteCount ?? 0) > 0);
+      if (!rankedVotes.length) {
+        return reply.send({ success: true, data: [] });
+      }
+
+      const restaurantIds = rankedVotes.map((vote) => vote.restaurantId);
       const restaurants = await fastify.prisma.restaurant.findMany({
         where: { id: { in: restaurantIds } },
       });
 
-      const leaderboard = votes.map((vote) => ({
+      const leaderboard = rankedVotes.map((vote) => ({
         restaurant: restaurants.find((restaurant) => restaurant.id === vote.restaurantId),
         votes: vote._sum?.voteCount,
       }));
