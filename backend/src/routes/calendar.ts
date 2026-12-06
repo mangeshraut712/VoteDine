@@ -210,8 +210,8 @@ export async function calendarRoutes(fastify: FastifyInstance) {
       querystring: {
         type: 'object',
         properties: {
-          limit: { type: 'number', default: 10 },
-          offset: { type: 'number', default: 0 }
+          limit: { type: 'integer', minimum: 1, maximum: 100, default: 10 },
+          offset: { type: 'integer', minimum: 0, default: 0 }
         }
       },
       response: {
@@ -245,9 +245,10 @@ export async function calendarRoutes(fastify: FastifyInstance) {
         return reply.code(401).send({ error: 'Authentication required' });
       }
 
+      const { limit = 10, offset = 0 } = request.query as { limit?: number; offset?: number };
       const events = await calendarService.getUpcomingEvents(userId);
 
-      return reply.send({ events });
+      return reply.send({ events: events.slice(offset, offset + limit) });
     } catch (error) {
       fastify.log.error(error as unknown, 'Failed to list calendars:');
       return reply.code(500).send({ error: 'Failed to list calendars' });
