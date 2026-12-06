@@ -59,14 +59,17 @@ function SearchResults() {
           { signal: request.signal },
         );
         if (!request.isCurrent()) return;
-        if (response.ok) {
-          const data = await response.json();
-          if (!request.isCurrent()) return;
-          setResults(data.data || []);
+        if (!response.ok) {
+          setResults([]);
+          return;
         }
+        const data = await response.json();
+        if (!request.isCurrent()) return;
+        setResults(data.data || []);
       } catch (error) {
         if (!request.isCurrent() || request.signal.aborted) return;
         console.error("Search failed:", error);
+        setResults([]);
       } finally {
         if (request.isCurrent()) setIsLoading(false);
       }
