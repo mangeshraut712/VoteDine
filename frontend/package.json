@@ -70,13 +70,14 @@
     "npm": ">=10.0.0"
   },
   "overrides": {
+    "ws": "^8.23.0",
     "axios": "$axios",
     "socket.io-parser": "4.2.7",
     "sharp": "0.35.5",
     "follow-redirects": "1.16.3",
     "postcss-selector-parser": "7.1.7",
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.5"
+      "minimatch": "^11.0.8"
     }
   }
 }
