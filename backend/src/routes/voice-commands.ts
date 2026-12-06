@@ -1,6 +1,5 @@
 import { FastifyInstance } from 'fastify';
 import { VoiceCommandService } from '../services/voice-commands.js';
-import { VoiceSettings } from '../types/voice-commands.js';
 import { isAcceptableAudioPayload } from '../socket/payloads.js';
 
 export async function voiceCommandsRoutes(fastify: FastifyInstance) {
@@ -183,7 +182,7 @@ export async function voiceCommandsRoutes(fastify: FastifyInstance) {
   // POST /settings - Update voice settings
   fastify.post('/settings', {
     schema: {
-      description: 'Update voice command settings',
+      description: 'Voice settings are not implemented yet',
       tags: ['Voice Commands'],
       body: {
         type: 'object',
@@ -196,28 +195,17 @@ export async function voiceCommandsRoutes(fastify: FastifyInstance) {
         }
       },
       response: {
-        200: {
+        501: {
+          description: 'Voice settings are not implemented yet',
           type: 'object',
           properties: {
-            success: { type: 'boolean' },
-            settings: { type: 'object' }
+            error: { type: 'string' }
           }
         }
       }
     }
-  }, async (request, reply) => {
-    try {
-      const settings = request.body as VoiceSettings;
-
-      // This would save settings to database
-      // For now, just return success
-      return reply.send({
-        success: true,
-        settings
-      });
-    } catch (error) {
-      fastify.log.error(error);
-      return reply.code(500).send({ error: 'Failed to update voice settings' });
-    }
+  }, async (_request, reply) => {
+    // Nothing stores these settings yet. Do not report a save that did not happen.
+    return reply.code(501).send({ error: 'Voice settings are not available yet' });
   });
 }

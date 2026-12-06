@@ -317,6 +317,21 @@ describe("authenticated routes", () => {
     expect(body).not.toHaveProperty("action");
   });
 
+  it("does not pretend voice settings were saved", async () => {
+    const app = await buildApp((instance) => voiceCommandsRoutes(instance), {});
+    apps.push(app);
+    const response = await app.inject({
+      method: "POST",
+      url: "/settings",
+      payload: { enabled: false, language: "en-US" },
+    });
+    expect(response.statusCode).toBe(501);
+    const body = JSON.parse(response.body);
+    expect(body.success).toBeUndefined();
+    expect(body.error).toMatch(/not available/i);
+    expect(body.settings).toBeUndefined();
+  });
+
   it("does not pretend to synthesize speech or serve empty audio", async () => {
     const app = await buildApp((instance) => voiceCommandsRoutes(instance), {});
     apps.push(app);
