@@ -17,7 +17,9 @@ export const recommendationSchema = z.object({
   priceRange: z.enum(["$", "$$", "$$$", "$$$$"]).optional(),
   dietary: z.preprocess((value) => {
     if (value === undefined || value === null || value === "") return undefined;
-    if (Array.isArray(value)) return value;
+    if (Array.isArray(value)) {
+      return value.map((part) => String(part).trim()).filter(Boolean);
+    }
     if (typeof value === "string") {
       return value.split(",").map((part) => part.trim()).filter(Boolean);
     }
