@@ -39,12 +39,24 @@ Then open:
 - API: `http://localhost:3001`
 - API docs: `http://localhost:3001/docs`
 
-Without Docker:
+To run the API and web app locally (Node.js 22 or later), start PostgreSQL and
+Redis first. Use existing local services, or start just the database containers
+with `docker compose up -d postgres redis`.
+
+From the repository root, copy the example to `backend/.env` on first setup
+and adjust `DATABASE_URL` and `REDIS_URL` for your local services. The
+PostgreSQL user must be able to run Prisma's development migrations, including
+creating the shadow database.
 
 ```bash
-make db-up
+cp .env.example backend/.env # first setup only
 make install
-cd backend && npm run db:migrate && npm run db:seed
+(cd backend && npm run db:migrate && npm run db:seed)
+```
+
+Then run each command in a separate terminal, starting from the repository root:
+
+```bash
 # terminal 1
 cd backend && npm run dev
 # terminal 2
