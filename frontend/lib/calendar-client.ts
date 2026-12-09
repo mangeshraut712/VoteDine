@@ -1,3 +1,5 @@
+import { apiUrl } from "./api";
+
 export interface UpcomingEvent {
   id: string;
   title: string;
@@ -11,7 +13,7 @@ export async function fetchUpcomingEvents(
   token: string | null,
   fetchImpl: typeof fetch = fetch,
 ): Promise<UpcomingEvent[]> {
-  const response = await fetchImpl("/api/calendar/events", {
+  const response = await fetchImpl(apiUrl("/api/calendar/events"), {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!response.ok) return [];
