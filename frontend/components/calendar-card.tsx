@@ -34,7 +34,7 @@ export default function CalendarCard() {
     if (date.toDateString() === today.toDateString()) return "Today";
     if (date.toDateString() === tomorrow.toDateString()) return "Tomorrow";
 
-    return date.toLocaleDateString("en-US", { weekday: "long" });
+    return date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
   };
 
   const formatEventTime = (dateStr: string) => {
