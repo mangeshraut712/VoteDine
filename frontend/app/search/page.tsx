@@ -27,10 +27,12 @@ function SearchResults() {
   const query = searchParams.get("q");
   const [results, setResults] = useState<Restaurant[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const latestSearch = useRef(createLatestRequest());
 
   useEffect(() => {
     const request = latestSearch.current.begin();
+    setLoadError(false);
     if (!query) {
       setResults([]);
       setIsLoading(false);
@@ -59,13 +61,14 @@ function SearchResults() {
           { signal: request.signal },
         );
         if (!request.isCurrent()) return;
-        if (response.ok) {
-          const data = await response.json();
-          if (!request.isCurrent()) return;
-          setResults(data.data || []);
-        }
+        if (!response.ok) throw new Error(`Search returned ${response.status}`);
+        const data = await response.json();
+        if (!request.isCurrent()) return;
+        setResults(data.data || []);
       } catch (error) {
         if (!request.isCurrent() || request.signal.aborted) return;
+        setResults([]);
+        setLoadError(true);
         console.error("Search failed:", error);
       } finally {
         if (request.isCurrent()) setIsLoading(false);
@@ -82,6 +85,10 @@ function SearchResults() {
 
       {isLoading ? (
         <div className="text-center py-12">Searching...</div>
+      ) : loadError ? (
+        <div role="alert" className="text-center py-12 text-gray-700">
+          Could not search restaurants. Try again later.
+        </div>
       ) : results.length > 0 ? (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {results.map((restaurant) => (
