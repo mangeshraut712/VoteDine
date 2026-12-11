@@ -33,7 +33,7 @@ help:
 	@echo "Code Quality:"
 	@echo "  make lint           Run linting on both projects"
 	@echo "  make type-check     Run TypeScript type checking"
-	@echo "  make format         Format code with Prettier"
+	@echo "  make format         Format frontend code with Prettier"
 	@echo ""
 	@echo "Maintenance:"
 	@echo "  make clean          Remove all containers, volumes, and node_modules"
@@ -120,7 +120,6 @@ type-check:
 
 format:
 	cd frontend && npm run format
-	cd backend && npm run format
 
 # Maintenance
 clean:
