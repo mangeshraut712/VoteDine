@@ -49,7 +49,7 @@ describe("route paging limits", () => {
 
   it("applies limit and offset to the upcoming calendar events", async () => {
     const day = 24 * 3600000;
-    const events = [1, 2, 3].map((n) => ({
+    const events = Array.from({ length: 12 }, (_, index) => index + 1).map((n) => ({
       id: `e${n}`,
       title: `Dinner ${n}`,
       description: null,
@@ -63,6 +63,15 @@ describe("route paging limits", () => {
     const calendarEvent = { findMany: vi.fn(async () => events) };
     const app = await buildApp((instance) => calendarRoutes(instance), { calendarEvent });
     apps.push(app);
+
+    const defaults = await app.inject({
+      method: "GET",
+      url: "/events",
+      headers: { authorization: "Bearer valid" },
+    });
+    expect(defaults.statusCode).toBe(200);
+    expect(defaults.json().events).toHaveLength(10);
+    expect(defaults.json().events[0].id).toBe("e1");
 
     const page = await app.inject({
       method: "GET",

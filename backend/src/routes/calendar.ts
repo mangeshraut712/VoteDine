@@ -245,7 +245,7 @@ export async function calendarRoutes(fastify: FastifyInstance) {
         return reply.code(401).send({ error: 'Authentication required' });
       }
 
-      const { limit = 10, offset = 0 } = request.query as { limit?: number; offset?: number };
+      const { limit, offset } = request.query as { limit: number; offset: number };
       const events = await calendarService.getUpcomingEvents(userId);
 
       return reply.send({ events: events.slice(offset, offset + limit) });
