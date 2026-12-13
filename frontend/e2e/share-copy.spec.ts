@@ -19,7 +19,7 @@ for (const clipboard of ['denied', 'unavailable', 'allowed'] as const) {
         page.on('pageerror', (error) => pageErrors.push(error.message));
 
         await page.goto('/share');
-        await page.getByRole('button', { name: 'Copy Link', exact: true }).first().click();
+        await page.getByRole('button', { name: 'Copy Link', exact: true }).click();
 
         const status = page.getByRole('status');
         if (clipboard === 'allowed') {
