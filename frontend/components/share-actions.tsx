@@ -12,12 +12,21 @@ const shareOptions = [
 ];
 
 export default function ShareActions() {
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const copied = copyStatus === "copied";
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyLink = async () => {
+    setCopyStatus("idle");
+    try {
+      if (!navigator.clipboard?.writeText) {
+        setCopyStatus("failed");
+        return;
+      }
+      await navigator.clipboard.writeText(window.location.href);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
   };
 
   const handleShare = (platform: string) => {
@@ -80,6 +89,7 @@ export default function ShareActions() {
           type="text"
           value={typeof window !== "undefined" ? window.location.href : ""}
           readOnly
+          aria-label="Share URL"
           className="flex-1 bg-transparent text-sm text-gray-600 outline-none truncate"
         />
         <Button
@@ -96,6 +106,10 @@ export default function ShareActions() {
           )}
         </Button>
       </div>
+      <p role="status" className="mt-2 text-sm text-gray-600">
+        {copyStatus === "failed" && "Couldn't copy automatically. Copy the link manually from the field above."}
+        {copyStatus === "copied" && <span className="sr-only">Link copied</span>}
+      </p>
     </div>
   );
 }
