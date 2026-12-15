@@ -110,7 +110,9 @@ export async function recommendationRoutes(
                 r.cuisine?.toLowerCase().includes("fusion") ? "adventurous" : "cozy") as Recommendation["vibe"],
             tags: (r.cuisine?.toLowerCase().includes("mediterranean") ? ["vegetarian", "gluten-free"] : []) as Recommendation["tags"],
             bestFor: ["lunch", "dinner"],
-            description: `A highly rated ${r.cuisine} restaurant with ${r.rating} stars.`
+            description: r.rating != null
+              ? `A highly rated ${r.cuisine || "Mixed"} restaurant with ${r.rating} stars.`
+              : `A ${r.cuisine || "Mixed"} restaurant on VoteDine.`
           };
 
           const { score, insights } = scoreRecommendation(item, input);
