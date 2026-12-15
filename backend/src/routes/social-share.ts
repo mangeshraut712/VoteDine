@@ -204,7 +204,7 @@ export async function socialShareRoutes(fastify: FastifyInstance) {
             enum: ['facebook', 'twitter', 'whatsapp', 'linkedin', 'email', 'telegram', 'reddit', 'copy_link'],
             description: 'Filter by platform'
           },
-          limit: { type: 'number', default: 50, description: 'Number of results' }
+          limit: { type: 'integer', minimum: 1, maximum: 200, default: 50, description: 'Number of results' }
         }
       },
       response: {
@@ -248,7 +248,7 @@ export async function socialShareRoutes(fastify: FastifyInstance) {
       const analytics = await socialShareService.getShareAnalytics(contentId, platform);
 
       return reply.send({
-        analytics: analytics.slice(0, limit || 50)
+        analytics: analytics.slice(0, limit ?? 50)
       });
     } catch (error) {
       fastify.log.error(error);

@@ -1,23 +1,23 @@
 "use client";
 
 import { Globe, Check } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { useI18n } from "@/lib/i18n";
 
 const languages = [
-  { code: "en", name: "English", native: "English", supported: true },
-  { code: "es", name: "Spanish", native: "Español", supported: true },
-  { code: "fr", name: "French", native: "Français", supported: true },
-  { code: "de", name: "German", native: "Deutsch", supported: true },
-  { code: "hi", name: "Hindi", native: "हिन्दी", supported: true },
-  { code: "zh", name: "Chinese", native: "中文", supported: true },
-  { code: "ja", name: "Japanese", native: "日本語", supported: false },
-  { code: "ko", name: "Korean", native: "한국어", supported: false },
+  { code: "en", name: "English", native: "English" },
+  { code: "es", name: "Spanish", native: "Español" },
+  { code: "fr", name: "French", native: "Français" },
+  { code: "de", name: "German", native: "Deutsch" },
+  { code: "hi", name: "Hindi", native: "हिन्दी" },
+  { code: "zh", name: "Chinese", native: "中文" },
+  { code: "ja", name: "Japanese", native: "日本語" },
+  { code: "ko", name: "Korean", native: "한국어" },
 ];
 
 export default function LanguagesPage() {
-  const [currentLang, setCurrentLang] = useState("en");
+  const { locale, setLocale, supportedLocales } = useI18n();
 
   return (
     <div className="container mx-auto px-4 py-16">
@@ -35,31 +35,38 @@ export default function LanguagesPage() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          {languages.map((lang) => (
-            <Card
-              key={lang.code}
-              className={`cursor-pointer transition-all ${lang.supported
-                  ? "hover:border-orange-300"
-                  : "opacity-60 grayscale"
-                } ${currentLang === lang.code ? "border-orange-500 bg-orange-50" : ""}`}
-              onClick={() => lang.supported && setCurrentLang(lang.code)}
-            >
-              <CardContent className="p-6 flex items-center justify-between">
-                <div>
-                  <div className="font-bold text-lg">{lang.native}</div>
-                  <div className="text-sm text-gray-500">{lang.name}</div>
-                </div>
-                {currentLang === lang.code && (
-                  <Check className="w-6 h-6 text-orange-600" />
-                )}
-                {!lang.supported && (
-                  <span className="text-xs bg-gray-100 px-2 py-1 rounded text-gray-500">
-                    Coming Soon
+          {languages.map((lang) => {
+            const supportedLocale = supportedLocales.find((value) => value === lang.code);
+            const isSelected = locale === lang.code;
+
+            return (
+              <Card
+                key={lang.code}
+                className={isSelected ? "border-orange-500 bg-orange-50" : undefined}
+              >
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  disabled={!supportedLocale}
+                  onClick={() => supportedLocale && setLocale(supportedLocale)}
+                  className="flex w-full items-center justify-between rounded-xl p-6 text-left transition-colors enabled:cursor-pointer enabled:hover:bg-orange-50 disabled:opacity-60 disabled:grayscale"
+                >
+                  <span>
+                    <span className="block text-lg font-bold">{lang.native}</span>
+                    <span className="block text-sm text-gray-500">{lang.name}</span>
                   </span>
-                )}
-              </CardContent>
-            </Card>
-          ))}
+                  {isSelected && (
+                    <Check aria-hidden="true" className="w-6 h-6 text-orange-600" />
+                  )}
+                  {!supportedLocale && (
+                    <span className="text-xs bg-gray-100 px-2 py-1 rounded text-gray-500">
+                      Coming Soon
+                    </span>
+                  )}
+                </button>
+              </Card>
+            );
+          })}
         </div>
 
         <div className="mt-12 p-6 bg-blue-50 rounded-2xl border border-blue-100">

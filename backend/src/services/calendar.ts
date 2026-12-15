@@ -110,9 +110,8 @@ export class CalendarService {
           startTime: { lt: endDate },
           endTime: { gt: startDate }
         },
-        orderBy: {
-          startTime: 'asc'
-        }
+        // id breaks ties so offset/limit pages never repeat or skip events that share a start time
+        orderBy: [{ startTime: 'asc' }, { id: 'asc' }]
       });
 
       return dbEvents.map(event => ({

@@ -42,8 +42,8 @@
     "@types/node": "^22.19.7",
     "@types/supertest": "^6.0.2",
     "@types/uuid": "^10.0.0",
-    "@typescript-eslint/eslint-plugin": "^8.18.2",
-    "@typescript-eslint/parser": "^8.18.2",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/parser": "^8.74.0",
     "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^9.17.0",
     "prisma": "^6.1.0",
@@ -63,9 +63,8 @@
     "ajv@8.17.1": "8.18.0",
     "fast-jwt": "6.3.5",
     "@fastify/static": "10.1.10",
-    "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.5"
-    }
+    "minimatch@11": "11.0.13",
+    "ws@8": "8.23.2"
   },
   "keywords": [
     "fastify",

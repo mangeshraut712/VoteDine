@@ -17,9 +17,12 @@ Copy `.env.example` to `.env` and fill in any API keys you need.
 ## Checks before a PR
 
 ```bash
-npm test
+npm run test -w backend -- --run
+npm run test -w frontend -- --run
 npm run lint
 npm run type-check
 ```
 
-Frontend and backend each use Vitest. Prefer small focused changes with a clear description of what broke and how you verified the fix.
+The two Vitest commands run once and exit. In an interactive terminal, plain `npm test` can wait for file changes in the backend before the frontend tests start.
+
+Prefer small focused changes with a clear description of what broke and how you verified the fix.
