@@ -112,18 +112,25 @@ export async function restaurantRoutes(
       }
 
       const searchTerm = params.term?.trim();
-      const dbRestaurants = await fastify.prisma.restaurant.findMany({
-        where: searchTerm
-          ? {
-              OR: [
-                { name: { contains: searchTerm, mode: "insensitive" } },
-                { cuisine: { contains: searchTerm, mode: "insensitive" } },
-                { address: { contains: searchTerm, mode: "insensitive" } },
-              ],
-            }
-          : {},
-        take: params.limit || 20,
-      });
+      const where = searchTerm
+        ? {
+            OR: [
+              { name: { contains: searchTerm, mode: "insensitive" as const } },
+              { cuisine: { contains: searchTerm, mode: "insensitive" as const } },
+              { address: { contains: searchTerm, mode: "insensitive" as const } },
+            ],
+          }
+        : {};
+      // Same paging contract as the Yelp path: offset/limit over a stable order, total = all matches.
+      const [dbRestaurants, dbTotal] = await Promise.all([
+        fastify.prisma.restaurant.findMany({
+          where,
+          orderBy: { id: "asc" },
+          skip: params.offset || 0,
+          take: params.limit || 20,
+        }),
+        fastify.prisma.restaurant.count({ where }),
+      ]);
 
       return reply.send({
         success: true,
@@ -146,7 +153,7 @@ export async function restaurantRoutes(
           }
         })),
         source: "database",
-        total: dbRestaurants.length,
+        total: dbTotal,
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
