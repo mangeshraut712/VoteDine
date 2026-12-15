@@ -10,6 +10,20 @@ describe("fetchUpcomingEvents", () => {
     expect(fetchImpl).toHaveBeenCalledWith("/api/calendar/events", { headers: { Authorization: "Bearer jwt" } });
   });
 
+  it("fetches calendar events from the configured API origin", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://127.0.0.1:3001/");
+    const fetchImpl = vi.fn(async () => new Response('{"events":[]}'));
+
+    try {
+      await fetchUpcomingEvents("jwt", fetchImpl);
+      expect(fetchImpl).toHaveBeenCalledWith("http://127.0.0.1:3001/api/calendar/events", {
+        headers: { Authorization: "Bearer jwt" },
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("returns no events when signed out or rejected", async () => {
     const fetchImpl = vi.fn(async () => new Response("{}", { status: 401 }));
     await expect(fetchUpcomingEvents(null, fetchImpl)).resolves.toEqual([]);
