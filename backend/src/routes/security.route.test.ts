@@ -169,6 +169,30 @@ describe("authenticated routes", () => {
     expect(calendarEvent.findMany).not.toHaveBeenCalled();
   });
 
+  it("distinguishes a calendar query failure from an empty calendar", async () => {
+    const calendarEvent = {
+      findMany: vi.fn()
+        .mockRejectedValueOnce(new Error("Synthetic storage outage"))
+        .mockResolvedValueOnce([]),
+    };
+    const app = await buildApp((instance) => calendarRoutes(instance), { calendarEvent });
+    apps.push(app);
+
+    const getEvents = () => app.inject({
+      method: "GET",
+      url: "/events",
+      headers: { authorization: "Bearer valid" },
+    });
+
+    const failed = await getEvents();
+    expect(failed.statusCode).toBe(500);
+    expect(failed.json()).toEqual({ error: "Failed to list calendars" });
+
+    const empty = await getEvents();
+    expect(empty.statusCode).toBe(200);
+    expect(empty.json()).toEqual({ events: [] });
+  });
+
   it("does not report a calendar account as connected when OAuth is missing", async () => {
     const app = await buildApp((instance) => calendarRoutes(instance), {
       calendarEvent: { findMany: vi.fn(), create: vi.fn() },

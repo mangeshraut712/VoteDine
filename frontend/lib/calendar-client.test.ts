@@ -15,4 +15,16 @@ describe("fetchUpcomingEvents", () => {
     await expect(fetchUpcomingEvents(null, fetchImpl)).resolves.toEqual([]);
     expect(fetchImpl).toHaveBeenCalledWith("/api/calendar/events", { headers: {} });
   });
+
+  it("keeps a successful empty calendar distinct from backend failure", async () => {
+    const empty = vi.fn(async () => Response.json({ events: [] }));
+    const failure = vi.fn(async () => Response.json({ error: "Unavailable" }, { status: 500 }));
+    await expect(fetchUpcomingEvents("jwt", empty)).resolves.toEqual([]);
+    await expect(fetchUpcomingEvents("jwt", failure)).rejects.toThrow();
+  });
+
+  it("rejects a successful response without an events array", async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ events: {} }));
+    await expect(fetchUpcomingEvents("jwt", fetchImpl)).rejects.toThrow();
+  });
 });
