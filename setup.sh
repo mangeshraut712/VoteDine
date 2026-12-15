@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -e
+
 # VoteDine - Setup Script
 # This script installs all dependencies and sets up the project
 

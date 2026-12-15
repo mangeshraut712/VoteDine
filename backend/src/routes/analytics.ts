@@ -6,8 +6,9 @@ import { addVotesToBuckets, bucketsToTrend, buildUtcDayBuckets } from "../lib/da
 const trendQuerySchema = z.object({
   days: z
     .string()
+    .regex(/^\d*$/, { message: "Days must be between 1 and 30" })
     .optional()
-    .transform((value) => (value ? parseInt(value, 10) : 7))
+    .transform((value) => (value ? Number(value) : 7))
     .refine((value) => !Number.isNaN(value) && value >= 1 && value <= 30, {
       message: "Days must be between 1 and 30",
     }),
@@ -41,10 +42,12 @@ export async function analyticsRoutes(
     });
     const topRestaurants = voteGroups.flatMap((group) => {
       const restaurant = rankedRestaurants.find((item) => item.id === group.restaurantId);
-      if (!restaurant) return [];
+      const votes = group._sum.voteCount ?? 0;
+      // A retracted vote keeps its row at 0; it is not a "top" restaurant.
+      if (!restaurant || votes <= 0) return [];
       return [{
         name: restaurant.name,
-        votes: group._sum.voteCount ?? 0,
+        votes,
         cuisine: restaurant.cuisine || "Mixed",
       }];
     });

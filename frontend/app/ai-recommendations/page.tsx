@@ -34,11 +34,14 @@ export default function AIRecommendationsPage() {
         signal: request.signal,
       });
       if (!request.isCurrent()) return;
-      if (response.ok) {
-        const data = await response.json();
-        if (!request.isCurrent()) return;
-        if (data.success && data.data.recommendations) {
-          const mapped = data.data.recommendations.flatMap(
+      if (!response.ok) {
+        setRecommendations([]);
+        return;
+      }
+      const data = await response.json();
+      if (!request.isCurrent()) return;
+      if (data.success && data.data.recommendations) {
+        const mapped = data.data.recommendations.flatMap(
             (item: {
               id: string;
               name: string;
@@ -64,9 +67,10 @@ export default function AIRecommendationsPage() {
               ];
             },
           );
-          setRecommendations(mapped);
-        }
+        setRecommendations(mapped);
+        return;
       }
+      setRecommendations([]);
     } catch (error) {
       if (!request.isCurrent() || request.signal.aborted) return;
       console.error("Failed to fetch recommendations:", error);

@@ -169,6 +169,30 @@ describe("authenticated routes", () => {
     expect(calendarEvent.findMany).not.toHaveBeenCalled();
   });
 
+  it("distinguishes a calendar query failure from an empty calendar", async () => {
+    const calendarEvent = {
+      findMany: vi.fn()
+        .mockRejectedValueOnce(new Error("Synthetic storage outage"))
+        .mockResolvedValueOnce([]),
+    };
+    const app = await buildApp((instance) => calendarRoutes(instance), { calendarEvent });
+    apps.push(app);
+
+    const getEvents = () => app.inject({
+      method: "GET",
+      url: "/events",
+      headers: { authorization: "Bearer valid" },
+    });
+
+    const failed = await getEvents();
+    expect(failed.statusCode).toBe(500);
+    expect(failed.json()).toEqual({ error: "Failed to list calendars" });
+
+    const empty = await getEvents();
+    expect(empty.statusCode).toBe(200);
+    expect(empty.json()).toEqual({ events: [] });
+  });
+
   it("does not report a calendar account as connected when OAuth is missing", async () => {
     const app = await buildApp((instance) => calendarRoutes(instance), {
       calendarEvent: { findMany: vi.fn(), create: vi.fn() },
@@ -315,6 +339,21 @@ describe("authenticated routes", () => {
     expect(body.error).toMatch(/not available/i);
     expect(body).not.toHaveProperty("text");
     expect(body).not.toHaveProperty("action");
+  });
+
+  it("does not pretend voice settings were saved", async () => {
+    const app = await buildApp((instance) => voiceCommandsRoutes(instance), {});
+    apps.push(app);
+    const response = await app.inject({
+      method: "POST",
+      url: "/settings",
+      payload: { enabled: false, language: "en-US" },
+    });
+    expect(response.statusCode).toBe(501);
+    const body = JSON.parse(response.body);
+    expect(body.success).toBeUndefined();
+    expect(body.error).toMatch(/not available/i);
+    expect(body.settings).toBeUndefined();
   });
 
   it("does not pretend to synthesize speech or serve empty audio", async () => {

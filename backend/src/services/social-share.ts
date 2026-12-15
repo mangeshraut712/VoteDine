@@ -16,6 +16,7 @@ export class SocialShareService {
    */
   generateShareContent(content: ShareContent): ShareContent {
     const baseUrl = process.env.FRONTEND_URL || 'https://votedine.com';
+    const appPath = baseUrl.replace(/\/+$/, '');
     const safeUrl = content.url && isSafeHttpUrl(content.url) ? content.url : undefined;
     const title = sanitizeShareText(content.title);
     const description = sanitizeShareText(content.description);
@@ -29,7 +30,7 @@ export class SocialShareService {
           ...content,
           title: 'Join my VoteDine room!',
           description: `Help us decide where to eat! Room code: ${roomCode ?? ''}`,
-          url: safeUrl || `${baseUrl}/rooms/${encodeURIComponent(roomCode ?? '')}`,
+          url: safeUrl || `${appPath}/rooms/${encodeURIComponent(roomCode ?? '')}`,
           imageUrl: content.imageUrl && isSafeHttpUrl(content.imageUrl) ? content.imageUrl : undefined,
         };
 
@@ -38,7 +39,7 @@ export class SocialShareService {
           ...content,
           title: sanitizeShareText(`Check out ${content.restaurantName ?? 'this restaurant'}!`),
           description: 'Found this great restaurant on VoteDine',
-          url: safeUrl || `${baseUrl}/search?q=${encodeURIComponent(content.restaurantName ?? '')}`,
+          url: safeUrl || `${appPath}/search?q=${encodeURIComponent(content.restaurantName ?? '')}`,
           imageUrl: content.imageUrl && isSafeHttpUrl(content.imageUrl) ? content.imageUrl : undefined,
         };
 
@@ -51,7 +52,7 @@ export class SocialShareService {
           description: content.winner ?
             `${content.voteCount ?? 0} votes decided our dining destination!` :
             'See the voting results for our group meal',
-          url: safeUrl || `${baseUrl}/rooms/${encodeURIComponent(roomCode ?? '')}`,
+          url: safeUrl || `${appPath}/rooms/${encodeURIComponent(roomCode ?? '')}`,
           imageUrl: content.imageUrl && isSafeHttpUrl(content.imageUrl) ? content.imageUrl : undefined,
         };
 
