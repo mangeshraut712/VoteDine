@@ -6,8 +6,9 @@ import { addVotesToBuckets, bucketsToTrend, buildUtcDayBuckets } from "../lib/da
 const trendQuerySchema = z.object({
   days: z
     .string()
+    .regex(/^\d*$/, { message: "Days must be between 1 and 30" })
     .optional()
-    .transform((value) => (value ? parseInt(value, 10) : 7))
+    .transform((value) => (value ? Number(value) : 7))
     .refine((value) => !Number.isNaN(value) && value >= 1 && value <= 30, {
       message: "Days must be between 1 and 30",
     }),
