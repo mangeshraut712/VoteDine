@@ -45,7 +45,7 @@ async function showTacosThenSearchPizza() {
   view.rerender(<SearchPage />);
   await waitFor(() => {
     expect(screen.getByRole("heading", { name: /Search results for "pizza"/ })).toBeTruthy();
-    expect(screen.getByText("No restaurants found. Try a different search term.")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("Could not search restaurants. Try again later.");
     expect(screen.queryByText("Sunset Tacos")).toBeNull();
   });
 }
