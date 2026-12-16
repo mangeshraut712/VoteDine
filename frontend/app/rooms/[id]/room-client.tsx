@@ -57,7 +57,7 @@ export default function RoomClient({ id }: { id: string }) {
     setSocketError(null);
   }
   const visibleSocketError = socketError?.roomId === id ? socketError.message : null;
-  const [copied, setCopied] = useState(false);
+
   const [newRestaurant, setNewRestaurant] = useState("");
 
   useEffect(() => {
@@ -76,11 +76,12 @@ export default function RoomClient({ id }: { id: string }) {
     const token = readAuthToken(window.sessionStorage);
     const newSocket = io(socketUrl, token ? { auth: { token } } : undefined);
 
+    const guestName = "Guest-" + Math.floor(Math.random() * 1000);
     newSocket.on("connect", () => {
       setIsConnected(true);
       newSocket.emit("join-room", {
         roomId: id,
-        guestName: "Guest-" + Math.floor(Math.random() * 1000),
+        guestName,
       });
     });
 
@@ -187,12 +188,6 @@ export default function RoomClient({ id }: { id: string }) {
       newSocket.disconnect();
     };
   }, [id]);
-
-  const copyCode = () => {
-    navigator.clipboard.writeText(roomState?.code || id);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   const handleVote = (restaurantId: number, isUpvote: boolean) => {
     if (isDemoMode) {
@@ -309,14 +304,7 @@ export default function RoomClient({ id }: { id: string }) {
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-2 px-4 py-2 bg-gray-50 rounded-xl">
                 <span className="text-sm text-gray-500">Code:</span>
-                <span className="font-mono font-bold text-gray-900">{id}</span>
-                <button type="button" onClick={copyCode} className="text-gray-400 hover:text-gray-600" aria-label="Copy room code">
-                  {copied ? (
-                    <Check className="w-4 h-4 text-green-500" />
-                  ) : (
-                    <Copy className="w-4 h-4" />
-                  )}
-                </button>
+                <RoomCode key={roomState.code || id} code={roomState.code || id} />
               </div>
               <div className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-600 rounded-xl">
                 <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
@@ -424,5 +412,34 @@ export default function RoomClient({ id }: { id: string }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function RoomCode({ code }: { code: string }) {
+  const [feedback, setFeedback] = useState("");
+  useEffect(() => {
+    if (!feedback) return;
+    const timeout = setTimeout(() => setFeedback(""), 3000);
+    return () => clearTimeout(timeout);
+  }, [feedback]);
+
+  async function copyCode() {
+    setFeedback("");
+    try {
+      await navigator.clipboard.writeText(code);
+      setFeedback("Copied");
+    } catch {
+      setFeedback("Select the code to copy it manually.");
+    }
+  }
+
+  return (
+    <>
+      <span className="select-all font-mono font-bold text-gray-900">{code}</span>
+      <button type="button" onClick={copyCode} className="text-gray-500 hover:text-gray-700" aria-label="Copy room code">
+        {feedback === "Copied" ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+      </button>
+      <span role="status" className="text-sm">{feedback}</span>
+    </>
   );
 }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import RoomClient from "./room-client";
 
@@ -70,6 +70,39 @@ describe("room socket errors", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+  });
+
+  it("keeps the same guest name when the socket reconnects", async () => {
+    socketHarness.socket.emit.mockClear();
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Sunset Tacos");
+    act(() => {
+      socketHarness.emit("connect", {});
+      socketHarness.emit("disconnect", {});
+      socketHarness.emit("connect", {});
+    });
+    const joins = socketHarness.socket.emit.mock.calls.filter(([name]) => name === "join-room");
+    expect(joins).toHaveLength(2);
+    const names = joins.map(([, payload]) => payload.guestName);
+    expect(names[0]).toMatch(/^Guest-\d+$/);
+    expect(new Set(names).size).toBe(1);
+  });
+
+  it("displays the invite code and recovers from denied clipboard access", async () => {
+    const writeText = vi.fn().mockRejectedValueOnce(new Error("denied")).mockResolvedValueOnce(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    try {
+      render(<RoomClient id="internal-id" />);
+      expect(await screen.findByText("room-1")).toBeTruthy();
+      const copy = screen.getByRole("button", { name: "Copy room code" });
+      fireEvent.click(copy);
+      expect(await screen.findByText(/copy it manually/)).toBeTruthy();
+      expect(writeText).toHaveBeenCalledWith("room-1");
+      fireEvent.click(copy);
+      expect(await screen.findByText("Copied")).toBeTruthy();
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
   });
 
   it("shows a socket error inline and keeps the room on the page", async () => {
