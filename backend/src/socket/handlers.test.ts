@@ -10,7 +10,7 @@ it("signals room readiness only after the adapter finishes joining", async () =>
   let finish!: () => void;
   const joined = new Promise<void>((resolve) => { finish = resolve; });
   const socket = {
-    id: "s", data: {}, on: vi.fn(), emit: vi.fn(),
+    connected: true, id: "s", data: {}, on: vi.fn(), emit: vi.fn(),
     join: vi.fn(() => joined), to: () => ({ emit: vi.fn() }),
   };
   io.on.mock.calls[0][1](socket as unknown as Socket);
@@ -21,4 +21,14 @@ it("signals room readiness only after the adapter finishes joining", async () =>
   finish();
   await pending;
   expect(socket.emit).toHaveBeenCalledWith("room-joined");
+  expect(socket.emit).toHaveBeenCalledWith("room-presence", []);
+  const peer = { ...socket, id: "peer", on: vi.fn(), emit: vi.fn() };
+  io.on.mock.calls[0][1](peer);
+  const joinPeer = peer.on.mock.calls.find(([name]) => name === "join-room")![1];
+  await joinPeer({ roomId: "ABC12345" });
+  expect(peer.emit).toHaveBeenCalledWith("room-presence", [expect.objectContaining({ socketId: "s" })]);
+  socket.on.mock.calls.find(([name]) => name === "disconnecting")![1]();
+  peer.emit.mockClear();
+  await joinPeer({ roomId: "ABC12345" });
+  expect(peer.emit).toHaveBeenCalledWith("room-presence", []);
 });

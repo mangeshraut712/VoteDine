@@ -33,10 +33,16 @@ function RoomSocketError({ message }: { message: string | null }) {
   );
 }
 
+interface Participant {
+  socketId: string;
+  userId?: number;
+  guestName?: string;
+}
+
 interface RoomState {
   name: string;
   code: string;
-  users: Array<{ name: string; isHost: boolean }>;
+  users: Array<{ name: string; isHost: boolean; userId?: number }>;
   restaurants: Array<{
     id: number;
     name: string;
@@ -47,6 +53,7 @@ interface RoomState {
 
 export default function RoomClient({ id }: { id: string }) {
   const router = useRouter();
+  const [peers, setPeers] = useState<Participant[]>([]);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [roomState, setRoomState] = useState<RoomState | null>(null);
@@ -76,6 +83,8 @@ export default function RoomClient({ id }: { id: string }) {
     let request: AbortController | undefined;
     let pending: Update[] | undefined;
     let loaded = false;
+    setPeers([]);
+    setIsConnected(false);
     setRoomState(null);
     setError(null);
 
@@ -134,13 +143,16 @@ export default function RoomClient({ id }: { id: string }) {
       });
     });
 
-    newSocket.on("user-joined", (data) => {
-      applyUpdate((prev) => {
-        return {
-          ...prev,
-          users: [...prev.users, { name: data.guestName || "Anonymous", isHost: false }],
-        };
-      });
+    // HTTP membership excludes guests who joined only over the socket.
+    newSocket.on("room-presence", setPeers);
+    newSocket.on("user-joined", (participant: Participant) => {
+      setPeers((current) => [
+        ...current.filter((peer) => peer.socketId !== participant.socketId),
+        participant,
+      ]);
+    });
+    newSocket.on("user-left", ({ socketId }: { socketId: string }) => {
+      setPeers((current) => current.filter((peer) => peer.socketId !== socketId));
     });
 
     newSocket.on("error", (err) => {
@@ -174,7 +186,8 @@ export default function RoomClient({ id }: { id: string }) {
           code: data.data.code,
           users:
             data.data.members?.map(
-              (m: { guestName?: string; user?: { username?: string }; isHost: boolean }) => ({
+              (m: { guestName?: string; user?: { id?: number; username?: string }; isHost: boolean }) => ({
+                userId: m.user?.id,
                 name: m.guestName || m.user?.username || "Anonymous",
                 isHost: m.isHost || false,
               })
@@ -218,7 +231,7 @@ export default function RoomClient({ id }: { id: string }) {
     newSocket.on("room-joined", loadRoom);
 
     return () => {
-      newSocket.off("room-joined", loadRoom);
+      newSocket.removeAllListeners();
       request?.abort();
       newSocket.disconnect();
     };
@@ -312,6 +325,16 @@ export default function RoomClient({ id }: { id: string }) {
         </div>
       </div>
     );
+  }
+
+  const participants = [...roomState.users];
+  const accounts = new Set(participants.map((user) => user.userId));
+  for (const peer of peers) {
+    if (peer.userId !== undefined) {
+      if (accounts.has(peer.userId)) continue;
+      accounts.add(peer.userId);
+    }
+    participants.push({ name: peer.guestName || "Anonymous", isHost: false });
   }
 
   return (
@@ -421,13 +444,13 @@ export default function RoomClient({ id }: { id: string }) {
                 <Users className="w-5 h-5 text-gray-400" />
                 <h2 className="text-lg font-semibold text-gray-900">Participants</h2>
                 <span className="text-sm text-gray-400">
-                  ({roomState.users.length || 1})
+                  ({participants.length || 1})
                 </span>
               </div>
 
               <div className="space-y-3">
-                {roomState.users.length > 0 ? (
-                  roomState.users.map((user, idx) => (
+                {participants.length > 0 ? (
+                  participants.map((user, idx) => (
                     <div key={idx} className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center text-orange-600 font-semibold">

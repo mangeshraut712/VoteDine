@@ -12,8 +12,8 @@ const socketHarness = vi.hoisted(() => {
       listeners.set(event, current);
       return socket;
     },
-    off(event: string, handler: (payload: unknown) => void) {
-      listeners.get(event)?.delete(handler);
+    removeAllListeners() {
+      listeners.clear();
     },
     emit: vi.fn(),
     disconnect() {
@@ -89,6 +89,27 @@ describe("room socket errors", () => {
     expect(screen.getByTitle("Room invitation")).toBeTruthy();
     fireEvent.click(screen.getByText("Hide QR code"));
     expect(screen.queryByTitle("Room invitation")).toBeNull();
+  });
+
+  it("keeps socket guests across a refresh and reconciles arrivals and departures", async () => {
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Sunset Tacos");
+    const sam = { guestName: "Sam", socketId: "s" };
+    act(() => socketHarness.emit("user-joined", sam));
+    expect(screen.getByText("Sam")).toBeTruthy();
+    await act(async () => socketHarness.emit("room-joined", {}));
+    expect(screen.getByText("Sam")).toBeTruthy();
+    act(() => {
+      socketHarness.emit("room-presence", [sam, { guestName: "Jo", socketId: "j" }]);
+      socketHarness.emit("user-joined", sam);
+    });
+    expect(screen.getAllByText("Sam")).toHaveLength(1);
+    expect(screen.getByText("Jo")).toBeTruthy();
+    act(() => socketHarness.emit("user-left", { socketId: "s" }));
+    expect(screen.queryByText("Sam")).toBeNull();
+    act(() => socketHarness.emit("room-presence", []));
+    expect(screen.queryByText("Jo")).toBeNull();
+    expect(screen.getByText("Alex")).toBeTruthy();
   });
 
   it("refreshes missed votes after rejoining and keeps newer socket updates", async () => {
