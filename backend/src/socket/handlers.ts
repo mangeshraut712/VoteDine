@@ -65,7 +65,8 @@ export function setupSocketHandlers(
         }
 
         const guestName = typeof data.guestName === "string" ? data.guestName.trim().slice(0, 50) : "";
-        socket.join(room.id);
+        await socket.join(room.id);
+        socket.emit("room-joined");
         socket.to(room.id).emit("user-joined", {
           userId: socketUserId(socket),
           guestName: guestName || undefined,

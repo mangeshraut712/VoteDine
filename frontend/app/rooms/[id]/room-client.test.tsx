@@ -12,6 +12,9 @@ const socketHarness = vi.hoisted(() => {
       listeners.set(event, current);
       return socket;
     },
+    off(event: string, handler: (payload: unknown) => void) {
+      listeners.get(event)?.delete(handler);
+    },
     emit: vi.fn(),
     disconnect() {
       listeners.clear();
@@ -86,6 +89,57 @@ describe("room socket errors", () => {
     expect(screen.getByTitle("Room invitation")).toBeTruthy();
     fireEvent.click(screen.getByText("Hide QR code"));
     expect(screen.queryByTitle("Room invitation")).toBeNull();
+  });
+
+  it("refreshes missed votes after rejoining and keeps newer socket updates", async () => {
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Sunset Tacos");
+    const snapshot = (voteCount: number) => new Response(JSON.stringify({
+      success: true,
+      data: {
+        ...roomPayload.data,
+        roomRestaurants: [
+          { restaurant: { id: 1, name: "Sunset Tacos", voteCount } },
+          { restaurant: { id: 2, name: "Pasta", voteCount: 13 } },
+        ],
+      },
+    }));
+    let finish!: (value: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    act(() => {
+      socketHarness.emit("disconnect", {});
+      socketHarness.emit("connect", {});
+      socketHarness.emit("room-joined", {});
+      socketHarness.emit("vote-updated", { restaurantId: 1, votes: 17 });
+      socketHarness.emit("restaurant-added", { restaurant: { id: 3, name: "Noodles" } });
+    });
+    await act(async () => { finish(snapshot(9)); });
+    await screen.findByText("Pasta");
+    expect(screen.getByText("13")).toBeTruthy();
+    expect(screen.getByText("17")).toBeTruthy();
+    expect(screen.getByText("Noodles")).toBeTruthy();
+    expect(screen.queryByText("9")).toBeNull();
+  });
+
+  it("ignores a late room response from before the reconnect", async () => {
+    let finish!: (value: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    render(<RoomClient id="room-1" />);
+    act(() => socketHarness.emit("room-joined", {}));
+    await screen.findByText("Friday Night");
+    await act(async () => { finish(new Response("missing", { status: 404 })); });
+    expect(screen.getByText("Friday Night")).toBeTruthy();
+  });
+
+  it("keeps the current room and warns when a reconnect refresh fails", async () => {
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Sunset Tacos");
+    vi.mocked(fetch).mockRejectedValueOnce(new Error("offline"));
+    act(() => socketHarness.emit("room-joined", {}));
+    expect((await screen.findByRole("alert")).textContent).toContain("refresh");
+    expect(screen.getByText("Sunset Tacos")).toBeTruthy();
+    await act(async () => socketHarness.emit("room-joined", {}));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("keeps the same guest name when the socket reconnects", async () => {

@@ -72,7 +72,20 @@ export default function RoomClient({ id }: { id: string }) {
       return;
     }
 
-    let cancelled = false;
+    type Update = (room: RoomState) => RoomState;
+    let request: AbortController | undefined;
+    let pending: Update[] | undefined;
+    let loaded = false;
+    setRoomState(null);
+    setError(null);
+
+    // Socket totals are absolute. Replay changes received during a refresh so
+    // an older HTTP snapshot cannot undo a newer vote or restaurant addition.
+    const applyUpdate = (update: Update) => {
+      pending?.push(update);
+      setRoomState((current) => current ? update(current) : current);
+    };
+
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:3001";
     const token = readAuthToken(window.sessionStorage);
     const newSocket = io(socketUrl, token ? { auth: { token } } : undefined);
@@ -92,8 +105,7 @@ export default function RoomClient({ id }: { id: string }) {
 
     newSocket.on("vote-updated", (data) => {
       dismissSocketError();
-      setRoomState((prev) => {
-        if (!prev) return prev;
+      applyUpdate((prev) => {
         return {
           ...prev,
           restaurants: prev.restaurants.map((r) =>
@@ -105,8 +117,7 @@ export default function RoomClient({ id }: { id: string }) {
 
     newSocket.on("restaurant-added", (data) => {
       dismissSocketError();
-      setRoomState((prev) => {
-        if (!prev) return prev;
+      applyUpdate((prev) => {
         if (prev.restaurants.some((r) => r.id === data.restaurant.id)) return prev;
         return {
           ...prev,
@@ -124,8 +135,7 @@ export default function RoomClient({ id }: { id: string }) {
     });
 
     newSocket.on("user-joined", (data) => {
-      setRoomState((prev) => {
-        if (!prev) return prev;
+      applyUpdate((prev) => {
         return {
           ...prev,
           users: [...prev.users, { name: data.guestName || "Anonymous", isHost: false }],
@@ -143,15 +153,23 @@ export default function RoomClient({ id }: { id: string }) {
 
     setSocket(newSocket);
 
-    fetch(`/api/rooms/${id}`)
-      .then(async (res) => {
+    const refreshWarning = "Could not refresh the room. Votes may be out of date.";
+    const loadRoom = async () => {
+      request?.abort();
+      request = new AbortController();
+      const { signal } = request;
+      const updates: Update[] = [];
+      pending = updates;
+      try {
+        const res = await fetch(`/api/rooms/${id}`, { signal, cache: "no-store" });
         const data = await res.json().catch(() => null);
-        if (cancelled) return;
+        if (signal.aborted) return;
         if (!res.ok || !data?.success) {
-          setError(data?.message || "Room not found");
+          if (loaded) setSocketError({ roomId: id, message: refreshWarning });
+          else setError(data?.message || "Room not found");
           return;
         }
-        setRoomState({
+        const snapshot: RoomState = {
           name: data.data.name,
           code: data.data.code,
           users:
@@ -178,14 +196,30 @@ export default function RoomClient({ id }: { id: string }) {
                 votes: sumVoteCount(rr.restaurant.votes, rr.restaurant.voteCount),
               })
             ) || [],
-        });
-      })
-      .catch(() => {
-        if (!cancelled) setError("Failed to load room");
-      });
+        };
+        setRoomState(updates.reduce((room, update) => update(room), snapshot));
+        loaded = true;
+        setError(null);
+        setSocketError((current) =>
+          current?.roomId === id && current.message === refreshWarning ? null : current
+        );
+      } catch {
+        if (signal.aborted) return;
+        if (loaded) setSocketError({ roomId: id, message: refreshWarning });
+        else setError("Failed to load room");
+      } finally {
+        if (pending === updates) pending = undefined;
+      }
+    };
+
+    // Start even when sockets are offline, then close the subscription gap
+    // after the server confirms membership on each connection.
+    void loadRoom();
+    newSocket.on("room-joined", loadRoom);
 
     return () => {
-      cancelled = true;
+      newSocket.off("room-joined", loadRoom);
+      request?.abort();
       newSocket.disconnect();
     };
   }, [id]);
