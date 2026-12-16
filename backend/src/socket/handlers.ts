@@ -67,7 +67,22 @@ export function setupSocketHandlers(
     };
     socket.on("disconnecting", () => joined.forEach(removeParticipant));
 
-    socket.on("join-room", async (data: { roomId?: unknown; guestName?: unknown }) => {
+    // Adapter and database operations may finish out of order. Keep room
+    // transitions ordered per client, including leave followed by rejoin.
+    let membership = Promise.resolve();
+    function inOrder<T>(action: (payload: T) => Promise<void>) {
+      return (payload: T) => {
+        membership = membership.then(async () => {
+          if (socket.connected) await action(payload);
+        }).catch((error) => {
+          logger.error("Room membership update failed:", error);
+          if (socket.connected) socket.emit("error", { message: "Room membership update failed" });
+        });
+        return membership;
+      };
+    }
+
+    socket.on("join-room", inOrder(async (data: { roomId?: unknown; guestName?: unknown }) => {
       try {
         if (!data || typeof data.roomId !== "string") {
           socket.emit("error", { message: "Room not found" });
@@ -80,6 +95,7 @@ export function setupSocketHandlers(
         }
 
         const guestName = typeof data.guestName === "string" ? data.guestName.trim().slice(0, 50) : "";
+        if (!socket.connected) return;
         await socket.join(room.id);
         if (!socket.connected) return;
         joined.add(room.id);
@@ -99,16 +115,16 @@ export function setupSocketHandlers(
         logger.error("Error joining room:", error);
         socket.emit("error", { message: "Failed to join room" });
       }
-    });
+    }));
 
-    socket.on("leave-room", async (roomKey: unknown) => {
+    socket.on("leave-room", inOrder(async (roomKey: unknown) => {
       if (typeof roomKey !== "string") return;
       const room = await findRoom(prisma, roomKey);
       const roomId = room?.id ?? roomKey;
       removeParticipant(roomId);
       await socket.leave(roomId);
       logger.info(`Socket ${socket.id} left room ${roomId}`);
-    });
+    }));
 
     socket.on("send-message", async (data: unknown) => {
       try {
