@@ -65,7 +65,8 @@
     "@fastify/static": "10.1.10",
     "minimatch@11": "11.0.13",
     "vite": "^8.3.7",
-    "ws@8": "8.23.2"
+    "ws@8": "8.23.2",
+    "deepmerge-ts": "^8.0.2"
   },
   "keywords": [
     "fastify",
