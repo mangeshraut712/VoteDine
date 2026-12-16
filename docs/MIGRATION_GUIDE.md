@@ -375,6 +375,9 @@ If critical issues are encountered:
 
 ## Support & Troubleshooting
 
+For current Prisma deployments, including tables created manually before a
+forward migration, follow [Database migration deployment](DATABASE_MIGRATIONS.md).
+
 ### Common Issues
 
 1. **Database Connection Errors**

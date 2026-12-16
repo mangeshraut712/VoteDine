@@ -97,6 +97,12 @@ jobs:
         working-directory: backend
         run: npx prisma migrate deploy
 
+      - name: Verify migrated database matches Prisma schema
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db?schema=public
+        working-directory: backend
+        run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+
       - name: Smoke test calendar on migrated database
         timeout-minutes: 2
         env:
