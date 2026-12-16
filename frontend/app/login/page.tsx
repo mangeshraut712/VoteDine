@@ -11,7 +11,8 @@ import {
   CardContent,
   CardDescription,
 } from "@/components/ui/card";
-import Link from "next/link";
+import { InvitationLink } from "@/components/invitation-link";
+import { invitationPath } from "@/lib/room-invite";
 import { authenticateRequest, saveAuthToken } from "@/lib/auth-client";
 
 export default function LoginPage() {
@@ -32,7 +33,7 @@ export default function LoginPage() {
         return;
       }
       saveAuthToken(window.sessionStorage, result.token);
-      router.push("/rooms");
+      router.push(invitationPath("/rooms", new URLSearchParams(window.location.search).get("code")));
     } finally {
       setIsSubmitting(false);
     }
@@ -85,9 +86,9 @@ export default function LoginPage() {
             </Button>
             <div className="text-center text-sm text-gray-500">
               Need an account?{" "}
-              <Link href="/register" className="text-blue-600 hover:underline">
+              <InvitationLink href="/register" className="text-blue-600 hover:underline">
                 Sign up
-              </Link>
+              </InvitationLink>
             </div>
           </form>
         </CardContent>

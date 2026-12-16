@@ -117,7 +117,7 @@ async function main() {
         uptime: process.uptime(),
         database: "connected",
       });
-    } catch (_error) {
+    } catch {
       return reply.status(503).send({
         status: "error",
         timestamp: new Date().toISOString(),

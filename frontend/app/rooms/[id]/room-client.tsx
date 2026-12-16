@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { QRCodeSVG } from "qrcode.react";
 import { io, Socket } from "socket.io-client";
 import {
   Users,
@@ -32,10 +33,16 @@ function RoomSocketError({ message }: { message: string | null }) {
   );
 }
 
+interface Participant {
+  socketId: string;
+  userId?: number;
+  guestName?: string;
+}
+
 interface RoomState {
   name: string;
   code: string;
-  users: Array<{ name: string; isHost: boolean }>;
+  users: Array<{ name: string; isHost: boolean; userId?: number; guestName?: string }>;
   restaurants: Array<{
     id: number;
     name: string;
@@ -46,6 +53,9 @@ interface RoomState {
 
 export default function RoomClient({ id }: { id: string }) {
   const router = useRouter();
+  const reloadRoom = useRef<(() => Promise<void>) | null>(null);
+  const [staleRoom, setStaleRoom] = useState<string | null>(null);
+  const [peers, setPeers] = useState<Participant[]>([]);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [roomState, setRoomState] = useState<RoomState | null>(null);
@@ -57,7 +67,7 @@ export default function RoomClient({ id }: { id: string }) {
     setSocketError(null);
   }
   const visibleSocketError = socketError?.roomId === id ? socketError.message : null;
-  const [copied, setCopied] = useState(false);
+
   const [newRestaurant, setNewRestaurant] = useState("");
 
   useEffect(() => {
@@ -71,16 +81,33 @@ export default function RoomClient({ id }: { id: string }) {
       return;
     }
 
-    let cancelled = false;
+    type Update = (room: RoomState) => RoomState;
+    let request: AbortController | undefined;
+    let pending: Update[] | undefined;
+    let loaded = false;
+    setPeers([]);
+    setIsConnected(false);
+    setRoomState(null);
+    setStaleRoom(null);
+    setError(null);
+
+    // Socket totals are absolute. Replay changes received during a refresh so
+    // an older HTTP snapshot cannot undo a newer vote or restaurant addition.
+    const applyUpdate = (update: Update) => {
+      pending?.push(update);
+      setRoomState((current) => current ? update(current) : current);
+    };
+
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:3001";
     const token = readAuthToken(window.sessionStorage);
     const newSocket = io(socketUrl, token ? { auth: { token } } : undefined);
 
+    const guestName = "Guest-" + Math.floor(Math.random() * 1000);
     newSocket.on("connect", () => {
       setIsConnected(true);
       newSocket.emit("join-room", {
         roomId: id,
-        guestName: "Guest-" + Math.floor(Math.random() * 1000),
+        guestName,
       });
     });
 
@@ -90,8 +117,7 @@ export default function RoomClient({ id }: { id: string }) {
 
     newSocket.on("vote-updated", (data) => {
       dismissSocketError();
-      setRoomState((prev) => {
-        if (!prev) return prev;
+      applyUpdate((prev) => {
         return {
           ...prev,
           restaurants: prev.restaurants.map((r) =>
@@ -103,8 +129,7 @@ export default function RoomClient({ id }: { id: string }) {
 
     newSocket.on("restaurant-added", (data) => {
       dismissSocketError();
-      setRoomState((prev) => {
-        if (!prev) return prev;
+      applyUpdate((prev) => {
         if (prev.restaurants.some((r) => r.id === data.restaurant.id)) return prev;
         return {
           ...prev,
@@ -121,14 +146,16 @@ export default function RoomClient({ id }: { id: string }) {
       });
     });
 
-    newSocket.on("user-joined", (data) => {
-      setRoomState((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          users: [...prev.users, { name: data.guestName || "Anonymous", isHost: false }],
-        };
-      });
+    // HTTP membership excludes guests who joined only over the socket.
+    newSocket.on("room-presence", setPeers);
+    newSocket.on("user-joined", (participant: Participant) => {
+      setPeers((current) => [
+        ...current.filter((peer) => peer.socketId !== participant.socketId),
+        participant,
+      ]);
+    });
+    newSocket.on("user-left", ({ socketId }: { socketId: string }) => {
+      setPeers((current) => current.filter((peer) => peer.socketId !== socketId));
     });
 
     newSocket.on("error", (err) => {
@@ -141,20 +168,29 @@ export default function RoomClient({ id }: { id: string }) {
 
     setSocket(newSocket);
 
-    fetch(`/api/rooms/${id}`)
-      .then(async (res) => {
+    const loadRoom = async () => {
+      request?.abort();
+      request = new AbortController();
+      const { signal } = request;
+      const updates: Update[] = [];
+      pending = updates;
+      try {
+        const res = await fetch(`/api/rooms/${id}`, { signal, cache: "no-store" });
         const data = await res.json().catch(() => null);
-        if (cancelled) return;
+        if (signal.aborted) return;
         if (!res.ok || !data?.success) {
-          setError(data?.message || "Room not found");
+          if (loaded) setStaleRoom(id);
+          else setError(data?.message || "Room not found");
           return;
         }
-        setRoomState({
+        const snapshot: RoomState = {
           name: data.data.name,
           code: data.data.code,
           users:
             data.data.members?.map(
-              (m: { guestName?: string; user?: { username?: string }; isHost: boolean }) => ({
+              (m: { guestName?: string; user?: { id?: number; username?: string }; isHost: boolean }) => ({
+                userId: m.user?.id,
+                guestName: m.guestName,
                 name: m.guestName || m.user?.username || "Anonymous",
                 isHost: m.isHost || false,
               })
@@ -176,23 +212,33 @@ export default function RoomClient({ id }: { id: string }) {
                 votes: sumVoteCount(rr.restaurant.votes, rr.restaurant.voteCount),
               })
             ) || [],
-        });
-      })
-      .catch(() => {
-        if (!cancelled) setError("Failed to load room");
-      });
+        };
+        setRoomState(updates.reduce((room, update) => update(room), snapshot));
+        loaded = true;
+        setError(null);
+        setStaleRoom(null);
+      } catch {
+        if (signal.aborted) return;
+        if (loaded) setStaleRoom(id);
+        else setError("Failed to load room");
+      } finally {
+        if (pending === updates) pending = undefined;
+      }
+    };
+
+    // Start even when sockets are offline, then close the subscription gap
+    // after the server confirms membership on each connection.
+    reloadRoom.current = loadRoom;
+    void loadRoom();
+    newSocket.on("room-joined", loadRoom);
 
     return () => {
-      cancelled = true;
+      reloadRoom.current = null;
+      newSocket.removeAllListeners();
+      request?.abort();
       newSocket.disconnect();
     };
   }, [id]);
-
-  const copyCode = () => {
-    navigator.clipboard.writeText(roomState?.code || id);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   const handleVote = (restaurantId: number, isUpvote: boolean) => {
     if (isDemoMode) {
@@ -284,12 +330,35 @@ export default function RoomClient({ id }: { id: string }) {
     );
   }
 
+  const participants = [...roomState.users];
+  const accounts = new Set(participants.map((user) => user.userId));
+  // The database has per-room unique keys for accounts and guest names.
+  // Two socket-only guests may still happen to share a display name.
+  const savedGuests = new Set(participants.map((user) => user.guestName));
+  for (const peer of peers) {
+    if (peer.userId !== undefined) {
+      if (accounts.has(peer.userId)) continue;
+      accounts.add(peer.userId);
+    } else if (peer.guestName && savedGuests.has(peer.guestName)) {
+      continue;
+    }
+    participants.push({ name: peer.guestName || "Anonymous", isHost: false });
+  }
+
   return (
     <div className="min-h-screen bg-white pt-20 pb-16">
       <div className="container mx-auto px-4">
         <div className="max-w-4xl mx-auto">
           <RoomSocketError message={visibleSocketError} />
-          <div className="flex items-center justify-between mb-8">
+          {staleRoom === id && (
+            <div role="alert" className="mb-4 rounded-xl border border-orange-200 bg-orange-50 p-3 text-orange-900">
+              Could not refresh the room. Votes may be out of date.{" "}
+              <button type="button" className="font-medium underline" onClick={() => void reloadRoom.current?.()}>
+                Retry refresh
+              </button>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <Button
@@ -306,17 +375,10 @@ export default function RoomClient({ id }: { id: string }) {
                 {roomState.name || `Room ${id}`}
               </h1>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 px-4 py-2 bg-gray-50 rounded-xl">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2 px-4 py-2 bg-gray-50 rounded-xl">
                 <span className="text-sm text-gray-500">Code:</span>
-                <span className="font-mono font-bold text-gray-900">{id}</span>
-                <button type="button" onClick={copyCode} className="text-gray-400 hover:text-gray-600" aria-label="Copy room code">
-                  {copied ? (
-                    <Check className="w-4 h-4 text-green-500" />
-                  ) : (
-                    <Copy className="w-4 h-4" />
-                  )}
-                </button>
+                <RoomCode key={roomState.code || id} code={roomState.code || id} />
               </div>
               <div className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-600 rounded-xl">
                 <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
@@ -326,6 +388,8 @@ export default function RoomClient({ id }: { id: string }) {
               </div>
             </div>
           </div>
+
+          <RoomInvite key={roomState.code || id} code={roomState.code || id} />
 
           <div className="grid lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 bg-white border border-gray-100 rounded-2xl p-6">
@@ -396,13 +460,13 @@ export default function RoomClient({ id }: { id: string }) {
                 <Users className="w-5 h-5 text-gray-400" />
                 <h2 className="text-lg font-semibold text-gray-900">Participants</h2>
                 <span className="text-sm text-gray-400">
-                  ({roomState.users.length || 1})
+                  ({participants.length || 1})
                 </span>
               </div>
 
               <div className="space-y-3">
-                {roomState.users.length > 0 ? (
-                  roomState.users.map((user, idx) => (
+                {participants.length > 0 ? (
+                  participants.map((user, idx) => (
                     <div key={idx} className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center text-orange-600 font-semibold">
@@ -424,5 +488,62 @@ export default function RoomClient({ id }: { id: string }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function RoomCode({ code }: { code: string }) {
+  const [feedback, setFeedback] = useState("");
+  useEffect(() => {
+    if (!feedback) return;
+    const timeout = setTimeout(() => setFeedback(""), 3000);
+    return () => clearTimeout(timeout);
+  }, [feedback]);
+
+  async function copyCode() {
+    setFeedback("");
+    try {
+      await navigator.clipboard.writeText(code);
+      setFeedback("Copied");
+    } catch {
+      setFeedback("Select the code to copy it manually.");
+    }
+  }
+
+  return (
+    <>
+      <span className="select-all font-mono font-bold text-gray-900">{code}</span>
+      <button type="button" onClick={copyCode} className="text-gray-500 hover:text-gray-700" aria-label="Copy room code">
+        {feedback === "Copied" ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+      </button>
+      <span role="status" className="text-sm">{feedback}</span>
+    </>
+  );
+}
+
+function RoomInvite({ code }: { code: string }) {
+  const [url, setUrl] = useState("");
+  function toggle() {
+    const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
+    const link = new URL(`${base}/rooms/`, window.location.origin);
+    link.searchParams.set("code", code);
+    setUrl(url ? "" : link.href);
+  }
+
+  return (
+    <section className="mb-8">
+      <button type="button" className="font-medium text-orange-800 underline" onClick={toggle}
+        aria-expanded={!!url}>
+        {url ? "Hide QR code" : "Show invitation QR code"}
+      </button>
+      {url && (
+        <div className="mt-3 flex flex-wrap items-center gap-4">
+          <QRCodeSVG value={url} size={192} marginSize={4} title="Room invitation" />
+          <div className="min-w-0">
+            <p>{isDemoMode ? "Open the sample room on another device." : "Scan and confirm to join the room."}</p>
+            <a className="break-all underline" href={url}>{url}</a>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

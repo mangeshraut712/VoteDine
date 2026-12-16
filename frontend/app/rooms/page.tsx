@@ -1,19 +1,33 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Plus, Users, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DEMO_ROOM_ID, isDemoMode } from "@/lib/demo";
+import { invitationCode } from "@/lib/room-invite";
 import { readAuthToken } from "@/lib/auth-client";
 
 export default function RoomsPage() {
+  return (
+    <Suspense fallback={<RoomForm invite="" />}>
+      <RoomInvitation />
+    </Suspense>
+  );
+}
+
+function RoomInvitation() {
+  const invite = invitationCode(useSearchParams().get("code"));
+  return <RoomForm key={invite} invite={invite} />;
+}
+
+function RoomForm({ invite }: { invite: string }) {
   const [roomName, setRoomName] = useState("");
-  const [joinCode, setJoinCode] = useState("");
+  const [joinCode, setJoinCode] = useState(invite);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"create" | "join">("create");
+  const [activeTab, setActiveTab] = useState<"create" | "join">(invite ? "join" : "create");
   const router = useRouter();
 
   const selectTab = (tab: "create" | "join") => {

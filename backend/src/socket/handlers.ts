@@ -49,10 +49,40 @@ export function setupSocketHandlers(
     next();
   });
 
+  // This server uses the in-memory Socket.IO adapter. Scope presence to
+  // that server and to the rooms each socket has actually joined.
+  type Participant = { socketId: string; userId?: number; guestName?: string };
+  const presence = new Map<string, Map<string, Participant>>();
+
   io.on("connection", (socket: Socket) => {
     logger.info(`Client connected: ${socket.id}`);
 
-    socket.on("join-room", async (data: { roomId?: unknown; guestName?: unknown }) => {
+    const joined = new Set<string>();
+    const removeParticipant = (roomId: string) => {
+      if (!joined.delete(roomId)) return;
+      const members = presence.get(roomId);
+      members?.delete(socket.id);
+      if (!members?.size) presence.delete(roomId);
+      socket.to(roomId).emit("user-left", { socketId: socket.id });
+    };
+    socket.on("disconnecting", () => joined.forEach(removeParticipant));
+
+    // Adapter and database operations may finish out of order. Keep room
+    // transitions ordered per client, including leave followed by rejoin.
+    let membership = Promise.resolve();
+    function inOrder<T>(action: (payload: T) => Promise<void>) {
+      return (payload: T) => {
+        membership = membership.then(async () => {
+          if (socket.connected) await action(payload);
+        }).catch((error) => {
+          logger.error("Room membership update failed:", error);
+          if (socket.connected) socket.emit("error", { message: "Room membership update failed" });
+        });
+        return membership;
+      };
+    }
+
+    socket.on("join-room", inOrder(async (data: { roomId?: unknown; guestName?: unknown }) => {
       try {
         if (!data || typeof data.roomId !== "string") {
           socket.emit("error", { message: "Room not found" });
@@ -65,27 +95,36 @@ export function setupSocketHandlers(
         }
 
         const guestName = typeof data.guestName === "string" ? data.guestName.trim().slice(0, 50) : "";
-        socket.join(room.id);
-        socket.to(room.id).emit("user-joined", {
+        if (!socket.connected) return;
+        await socket.join(room.id);
+        if (!socket.connected) return;
+        joined.add(room.id);
+        const members = presence.get(room.id) ?? new Map<string, Participant>();
+        const participant = {
           userId: socketUserId(socket),
           guestName: guestName || undefined,
           socketId: socket.id,
-        });
+        };
+        members.set(socket.id, participant);
+        presence.set(room.id, members);
+        socket.emit("room-presence", [...members.values()].filter((p) => p.socketId !== socket.id));
+        socket.emit("room-joined");
+        socket.to(room.id).emit("user-joined", participant);
         logger.info(`Socket ${socket.id} joined room ${room.id}`);
       } catch (error) {
         logger.error("Error joining room:", error);
         socket.emit("error", { message: "Failed to join room" });
       }
-    });
+    }));
 
-    socket.on("leave-room", async (roomKey: unknown) => {
+    socket.on("leave-room", inOrder(async (roomKey: unknown) => {
       if (typeof roomKey !== "string") return;
       const room = await findRoom(prisma, roomKey);
       const roomId = room?.id ?? roomKey;
-      socket.leave(roomId);
-      socket.to(roomId).emit("user-left", { socketId: socket.id });
+      removeParticipant(roomId);
+      await socket.leave(roomId);
       logger.info(`Socket ${socket.id} left room ${roomId}`);
-    });
+    }));
 
     socket.on("send-message", async (data: unknown) => {
       try {

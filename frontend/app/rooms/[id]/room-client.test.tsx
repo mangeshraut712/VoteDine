@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import RoomClient from "./room-client";
 
@@ -11,6 +11,9 @@ const socketHarness = vi.hoisted(() => {
       current.add(handler);
       listeners.set(event, current);
       return socket;
+    },
+    removeAllListeners() {
+      listeners.clear();
     },
     emit: vi.fn(),
     disconnect() {
@@ -70,6 +73,157 @@ describe("room socket errors", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("renders a local QR invitation under the configured site path", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/VoteDine");
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
+      ...roomPayload, data: { ...roomPayload.data, code: "ABC12345" },
+    })));
+    render(<RoomClient id="internal-room-id" />);
+    fireEvent.click(await screen.findByText("Show invitation QR code"));
+    expect(screen.getByRole("link").getAttribute("href")).toBe(
+      window.location.origin + "/VoteDine/rooms/?code=ABC12345"
+    );
+    expect(screen.getByTitle("Room invitation")).toBeTruthy();
+    fireEvent.click(screen.getByText("Hide QR code"));
+    expect(screen.queryByTitle("Room invitation")).toBeNull();
+  });
+
+  it("keeps socket guests across a refresh and reconciles arrivals and departures", async () => {
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Sunset Tacos");
+    const sam = { guestName: "Sam", socketId: "s" };
+    act(() => socketHarness.emit("user-joined", sam));
+    expect(screen.getByText("Sam")).toBeTruthy();
+    await act(async () => socketHarness.emit("room-joined", {}));
+    expect(screen.getByText("Sam")).toBeTruthy();
+    act(() => {
+      socketHarness.emit("room-presence", [sam, { guestName: "Jo", socketId: "j" }]);
+      socketHarness.emit("user-joined", sam);
+    });
+    expect(screen.getAllByText("Sam")).toHaveLength(1);
+    expect(screen.getByText("Jo")).toBeTruthy();
+    act(() => socketHarness.emit("user-left", { socketId: "s" }));
+    expect(screen.queryByText("Sam")).toBeNull();
+    act(() => socketHarness.emit("room-presence", []));
+    expect(screen.queryByText("Jo")).toBeNull();
+    expect(screen.getByText("Alex")).toBeTruthy();
+  });
+
+  it("counts a member only once when they join during the refresh", async () => {
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Sunset Tacos");
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
+      success: true,
+      data: {
+        ...roomPayload.data,
+        members: [
+          { guestName: "Alex" },
+          { user: { id: 7, username: "Taylor" }, isHost: true },
+        ],
+      },
+    })));
+    await act(async () => {
+      socketHarness.emit("room-joined", {});
+      socketHarness.emit("user-joined", { socketId: "s", guestName: "Alex" });
+      socketHarness.emit("user-joined", { socketId: "t", guestName: "Guest-7", userId: 7 });
+    });
+    expect(screen.getAllByText("Alex")).toHaveLength(1);
+    expect(screen.getAllByText("Taylor")).toHaveLength(1);
+    expect(screen.queryByText("Guest-7")).toBeNull();
+    expect(screen.getByText("(2)")).toBeTruthy();
+  });
+
+  it("refreshes missed votes after rejoining and keeps newer socket updates", async () => {
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Sunset Tacos");
+    const snapshot = (voteCount: number) => new Response(JSON.stringify({
+      success: true,
+      data: {
+        ...roomPayload.data,
+        roomRestaurants: [
+          { restaurant: { id: 1, name: "Sunset Tacos", voteCount } },
+          { restaurant: { id: 2, name: "Pasta", voteCount: 13 } },
+        ],
+      },
+    }));
+    let finish!: (value: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    act(() => {
+      socketHarness.emit("disconnect", {});
+      socketHarness.emit("connect", {});
+      socketHarness.emit("room-joined", {});
+      socketHarness.emit("vote-updated", { restaurantId: 1, votes: 17 });
+      socketHarness.emit("restaurant-added", { restaurant: { id: 3, name: "Noodles" } });
+    });
+    await act(async () => { finish(snapshot(9)); });
+    await screen.findByText("Pasta");
+    expect(screen.getByText("13")).toBeTruthy();
+    expect(screen.getByText("17")).toBeTruthy();
+    expect(screen.getByText("Noodles")).toBeTruthy();
+    expect(screen.queryByText("9")).toBeNull();
+  });
+
+  it("ignores a late room response from before the reconnect", async () => {
+    let finish!: (value: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    render(<RoomClient id="room-1" />);
+    act(() => socketHarness.emit("room-joined", {}));
+    await screen.findByText("Friday Night");
+    await act(async () => { finish(new Response("missing", { status: 404 })); });
+    expect(screen.getByText("Friday Night")).toBeTruthy();
+  });
+
+  it("keeps the current room and warns when a reconnect refresh fails", async () => {
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Sunset Tacos");
+    vi.mocked(fetch).mockRejectedValueOnce(new Error("offline"));
+    act(() => socketHarness.emit("room-joined", {}));
+    expect((await screen.findByRole("alert")).textContent).toContain("refresh");
+    expect(screen.getByText("Sunset Tacos")).toBeTruthy();
+    act(() => socketHarness.emit("vote-updated", { restaurantId: 1, votes: 11 }));
+    expect(screen.getByText("11")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("refresh");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Retry refresh" }));
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the same guest name when the socket reconnects", async () => {
+    socketHarness.socket.emit.mockClear();
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Sunset Tacos");
+    act(() => {
+      socketHarness.emit("connect", {});
+      socketHarness.emit("disconnect", {});
+      socketHarness.emit("connect", {});
+    });
+    const joins = socketHarness.socket.emit.mock.calls.filter(([name]) => name === "join-room");
+    expect(joins).toHaveLength(2);
+    const names = joins.map(([, payload]) => payload.guestName);
+    expect(names[0]).toMatch(/^Guest-\d+$/);
+    expect(new Set(names).size).toBe(1);
+  });
+
+  it("displays the invite code and recovers from denied clipboard access", async () => {
+    const writeText = vi.fn().mockRejectedValueOnce(new Error("denied")).mockResolvedValueOnce(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    try {
+      render(<RoomClient id="internal-id" />);
+      expect(await screen.findByText("room-1")).toBeTruthy();
+      const copy = screen.getByRole("button", { name: "Copy room code" });
+      fireEvent.click(copy);
+      expect(await screen.findByText(/copy it manually/)).toBeTruthy();
+      expect(writeText).toHaveBeenCalledWith("room-1");
+      fireEvent.click(copy);
+      expect(await screen.findByText("Copied")).toBeTruthy();
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
   });
 
   it("shows a socket error inline and keeps the room on the page", async () => {
