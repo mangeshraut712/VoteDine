@@ -112,6 +112,30 @@ describe("room socket errors", () => {
     expect(screen.getByText("Alex")).toBeTruthy();
   });
 
+  it("counts a member only once when they join during the refresh", async () => {
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Sunset Tacos");
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
+      success: true,
+      data: {
+        ...roomPayload.data,
+        members: [
+          { guestName: "Alex" },
+          { user: { id: 7, username: "Taylor" }, isHost: true },
+        ],
+      },
+    })));
+    await act(async () => {
+      socketHarness.emit("room-joined", {});
+      socketHarness.emit("user-joined", { socketId: "s", guestName: "Alex" });
+      socketHarness.emit("user-joined", { socketId: "t", guestName: "Guest-7", userId: 7 });
+    });
+    expect(screen.getAllByText("Alex")).toHaveLength(1);
+    expect(screen.getAllByText("Taylor")).toHaveLength(1);
+    expect(screen.queryByText("Guest-7")).toBeNull();
+    expect(screen.getByText("(2)")).toBeTruthy();
+  });
+
   it("refreshes missed votes after rejoining and keeps newer socket updates", async () => {
     render(<RoomClient id="room-1" />);
     await screen.findByText("Sunset Tacos");

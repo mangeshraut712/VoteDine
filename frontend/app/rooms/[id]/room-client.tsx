@@ -42,7 +42,7 @@ interface Participant {
 interface RoomState {
   name: string;
   code: string;
-  users: Array<{ name: string; isHost: boolean; userId?: number }>;
+  users: Array<{ name: string; isHost: boolean; userId?: number; guestName?: string }>;
   restaurants: Array<{
     id: number;
     name: string;
@@ -188,6 +188,7 @@ export default function RoomClient({ id }: { id: string }) {
             data.data.members?.map(
               (m: { guestName?: string; user?: { id?: number; username?: string }; isHost: boolean }) => ({
                 userId: m.user?.id,
+                guestName: m.guestName,
                 name: m.guestName || m.user?.username || "Anonymous",
                 isHost: m.isHost || false,
               })
@@ -329,10 +330,15 @@ export default function RoomClient({ id }: { id: string }) {
 
   const participants = [...roomState.users];
   const accounts = new Set(participants.map((user) => user.userId));
+  // The database has per-room unique keys for accounts and guest names.
+  // Two socket-only guests may still happen to share a display name.
+  const savedGuests = new Set(participants.map((user) => user.guestName));
   for (const peer of peers) {
     if (peer.userId !== undefined) {
       if (accounts.has(peer.userId)) continue;
       accounts.add(peer.userId);
+    } else if (peer.guestName && savedGuests.has(peer.guestName)) {
+      continue;
     }
     participants.push({ name: peer.guestName || "Anonymous", isHost: false });
   }
