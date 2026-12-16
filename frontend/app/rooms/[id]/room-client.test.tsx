@@ -183,8 +183,14 @@ describe("room socket errors", () => {
     act(() => socketHarness.emit("room-joined", {}));
     expect((await screen.findByRole("alert")).textContent).toContain("refresh");
     expect(screen.getByText("Sunset Tacos")).toBeTruthy();
-    await act(async () => socketHarness.emit("room-joined", {}));
+    act(() => socketHarness.emit("vote-updated", { restaurantId: 1, votes: 11 }));
+    expect(screen.getByText("11")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("refresh");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Retry refresh" }));
+    });
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it("keeps the same guest name when the socket reconnects", async () => {

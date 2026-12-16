@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { io, Socket } from "socket.io-client";
@@ -53,6 +53,8 @@ interface RoomState {
 
 export default function RoomClient({ id }: { id: string }) {
   const router = useRouter();
+  const reloadRoom = useRef<(() => Promise<void>) | null>(null);
+  const [staleRoom, setStaleRoom] = useState<string | null>(null);
   const [peers, setPeers] = useState<Participant[]>([]);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
@@ -86,6 +88,7 @@ export default function RoomClient({ id }: { id: string }) {
     setPeers([]);
     setIsConnected(false);
     setRoomState(null);
+    setStaleRoom(null);
     setError(null);
 
     // Socket totals are absolute. Replay changes received during a refresh so
@@ -165,7 +168,6 @@ export default function RoomClient({ id }: { id: string }) {
 
     setSocket(newSocket);
 
-    const refreshWarning = "Could not refresh the room. Votes may be out of date.";
     const loadRoom = async () => {
       request?.abort();
       request = new AbortController();
@@ -177,7 +179,7 @@ export default function RoomClient({ id }: { id: string }) {
         const data = await res.json().catch(() => null);
         if (signal.aborted) return;
         if (!res.ok || !data?.success) {
-          if (loaded) setSocketError({ roomId: id, message: refreshWarning });
+          if (loaded) setStaleRoom(id);
           else setError(data?.message || "Room not found");
           return;
         }
@@ -214,12 +216,10 @@ export default function RoomClient({ id }: { id: string }) {
         setRoomState(updates.reduce((room, update) => update(room), snapshot));
         loaded = true;
         setError(null);
-        setSocketError((current) =>
-          current?.roomId === id && current.message === refreshWarning ? null : current
-        );
+        setStaleRoom(null);
       } catch {
         if (signal.aborted) return;
-        if (loaded) setSocketError({ roomId: id, message: refreshWarning });
+        if (loaded) setStaleRoom(id);
         else setError("Failed to load room");
       } finally {
         if (pending === updates) pending = undefined;
@@ -228,10 +228,12 @@ export default function RoomClient({ id }: { id: string }) {
 
     // Start even when sockets are offline, then close the subscription gap
     // after the server confirms membership on each connection.
+    reloadRoom.current = loadRoom;
     void loadRoom();
     newSocket.on("room-joined", loadRoom);
 
     return () => {
+      reloadRoom.current = null;
       newSocket.removeAllListeners();
       request?.abort();
       newSocket.disconnect();
@@ -348,6 +350,14 @@ export default function RoomClient({ id }: { id: string }) {
       <div className="container mx-auto px-4">
         <div className="max-w-4xl mx-auto">
           <RoomSocketError message={visibleSocketError} />
+          {staleRoom === id && (
+            <div role="alert" className="mb-4 rounded-xl border border-orange-200 bg-orange-50 p-3 text-orange-900">
+              Could not refresh the room. Votes may be out of date.{" "}
+              <button type="button" className="font-medium underline" onClick={() => void reloadRoom.current?.()}>
+                Retry refresh
+              </button>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
