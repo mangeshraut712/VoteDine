@@ -6,6 +6,7 @@ import { Plus, Users, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DEMO_ROOM_ID, isDemoMode } from "@/lib/demo";
+import { invitationCode } from "@/lib/room-invite";
 import { readAuthToken } from "@/lib/auth-client";
 
 export default function RoomsPage() {
@@ -17,9 +18,7 @@ export default function RoomsPage() {
 }
 
 function RoomInvitation() {
-  const code = useSearchParams().get("code")?.toUpperCase() ?? "";
-  const invite = /^[A-Z0-9]{8}$/.test(code) || (isDemoMode && code === DEMO_ROOM_ID.toUpperCase())
-    ? code : "";
+  const invite = invitationCode(useSearchParams().get("code"));
   return <RoomForm key={invite} invite={invite} />;
 }
 

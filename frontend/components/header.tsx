@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { InvitationLink } from "@/components/invitation-link";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useI18n, type Locale } from "@/lib/i18n";
@@ -192,7 +193,7 @@ export default function Header() {
             </div>
 
             {/* Auth Buttons */}
-            <Link href="/login">
+            <InvitationLink href="/login">
               <Button
                 variant="ghost"
                 size="sm"
@@ -201,7 +202,7 @@ export default function Header() {
                 <LogIn className="w-4 h-4 mr-2" />
                 Sign In
               </Button>
-            </Link>
+            </InvitationLink>
 
             <Link href="/rooms">
               <Button
@@ -212,7 +213,7 @@ export default function Header() {
               </Button>
             </Link>
 
-            <Link href="/login" aria-label="Account">
+            <InvitationLink href="/login" aria-label="Account">
               <Button
                 variant="ghost"
                 size="sm"
@@ -222,7 +223,7 @@ export default function Header() {
                   <User className="w-4 h-4 text-gray-600" />
                 </div>
               </Button>
-            </Link>
+            </InvitationLink>
           </div>
 
           {/* Mobile Menu Button */}
@@ -285,7 +286,7 @@ export default function Header() {
 
             {/* Mobile Actions */}
             <div className="space-y-2 pt-4 border-t border-gray-100">
-              <Link href="/login" className="block">
+              <InvitationLink href="/login" className="block">
                 <Button
                   variant="outline"
                   className="w-full justify-center"
@@ -294,7 +295,7 @@ export default function Header() {
                   <LogIn className="w-4 h-4 mr-2" />
                   Sign In
                 </Button>
-              </Link>
+              </InvitationLink>
               <Link href="/rooms" className="block">
                 <Button
                   className="w-full justify-center bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white font-semibold"
