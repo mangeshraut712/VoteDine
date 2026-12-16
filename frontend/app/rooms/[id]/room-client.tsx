@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { QRCodeSVG } from "qrcode.react";
 import { io, Socket } from "socket.io-client";
 import {
   Users,
@@ -284,7 +285,7 @@ export default function RoomClient({ id }: { id: string }) {
       <div className="container mx-auto px-4">
         <div className="max-w-4xl mx-auto">
           <RoomSocketError message={visibleSocketError} />
-          <div className="flex items-center justify-between mb-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <Button
@@ -301,8 +302,8 @@ export default function RoomClient({ id }: { id: string }) {
                 {roomState.name || `Room ${id}`}
               </h1>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 px-4 py-2 bg-gray-50 rounded-xl">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2 px-4 py-2 bg-gray-50 rounded-xl">
                 <span className="text-sm text-gray-500">Code:</span>
                 <RoomCode key={roomState.code || id} code={roomState.code || id} />
               </div>
@@ -314,6 +315,8 @@ export default function RoomClient({ id }: { id: string }) {
               </div>
             </div>
           </div>
+
+          <RoomInvite key={roomState.code || id} code={roomState.code || id} />
 
           <div className="grid lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 bg-white border border-gray-100 rounded-2xl p-6">
@@ -441,5 +444,33 @@ function RoomCode({ code }: { code: string }) {
       </button>
       <span role="status" className="text-sm">{feedback}</span>
     </>
+  );
+}
+
+function RoomInvite({ code }: { code: string }) {
+  const [url, setUrl] = useState("");
+  function toggle() {
+    const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
+    const link = new URL(`${base}/rooms/`, window.location.origin);
+    link.searchParams.set("code", code);
+    setUrl(url ? "" : link.href);
+  }
+
+  return (
+    <section className="mb-8">
+      <button type="button" className="font-medium text-orange-800 underline" onClick={toggle}
+        aria-expanded={!!url}>
+        {url ? "Hide QR code" : "Show invitation QR code"}
+      </button>
+      {url && (
+        <div className="mt-3 flex flex-wrap items-center gap-4">
+          <QRCodeSVG value={url} size={192} marginSize={4} title="Room invitation" />
+          <div className="min-w-0">
+            <p>{isDemoMode ? "Open the sample room on another device." : "Scan and confirm to join the room."}</p>
+            <a className="break-all underline" href={url}>{url}</a>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

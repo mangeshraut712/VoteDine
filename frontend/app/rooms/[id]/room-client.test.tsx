@@ -70,6 +70,22 @@ describe("room socket errors", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("renders a local QR invitation under the configured site path", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/VoteDine");
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
+      ...roomPayload, data: { ...roomPayload.data, code: "ABC12345" },
+    })));
+    render(<RoomClient id="internal-room-id" />);
+    fireEvent.click(await screen.findByText("Show invitation QR code"));
+    expect(screen.getByRole("link").getAttribute("href")).toBe(
+      window.location.origin + "/VoteDine/rooms/?code=ABC12345"
+    );
+    expect(screen.getByTitle("Room invitation")).toBeTruthy();
+    fireEvent.click(screen.getByText("Hide QR code"));
+    expect(screen.queryByTitle("Room invitation")).toBeNull();
   });
 
   it("keeps the same guest name when the socket reconnects", async () => {

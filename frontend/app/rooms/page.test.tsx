@@ -4,13 +4,29 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import RoomsPage from "./page";
 
 vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
   useRouter: () => ({ push: vi.fn() }),
 }));
 
 describe("room create and join errors", () => {
   afterEach(() => {
     cleanup();
+    window.history.replaceState(null, "", "/");
     vi.unstubAllGlobals();
+  });
+
+  it("prefills a valid invitation without submitting it", () => {
+    window.history.replaceState(null, "", "/rooms/?code=abc12345");
+    vi.stubGlobal("fetch", vi.fn());
+    render(<RoomsPage />);
+    expect(screen.getByDisplayValue("ABC12345")).toBeTruthy();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("ignores malformed invitation codes", () => {
+    window.history.replaceState(null, "", "/rooms/?code=bad");
+    render(<RoomsPage />);
+    expect(screen.getByLabelText("Room Name")).toBeTruthy();
   });
 
   it("clears a create failure when switching to the join tab", async () => {
