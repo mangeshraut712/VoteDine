@@ -17,6 +17,37 @@ function mapEventStatus(status: string | null | undefined): CalendarEventStatus 
   return match ?? CalendarEventStatus.SCHEDULED;
 }
 
+type CalendarEventRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  startTime: Date;
+  endTime: Date;
+  location: string | null;
+  roomId: string | null;
+  status: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/** One mapping for every read path, so listed and updated events keep their room link. */
+function toCalendarEvent(event: CalendarEventRow): CalendarEvent {
+  return {
+    id: event.id,
+    title: event.title,
+    description: event.description || undefined,
+    startTime: event.startTime,
+    endTime: event.endTime,
+    location: event.location || undefined,
+    attendees: [],
+    roomId: event.roomId || undefined,
+    status: mapEventStatus(event.status),
+    reminders: [],
+    createdAt: event.createdAt,
+    updatedAt: event.updatedAt
+  };
+}
+
 export class CalendarService {
   private static instance: CalendarService;
   private prisma: PrismaClient;
@@ -78,20 +109,7 @@ export class CalendarService {
         }
       });
 
-      return {
-        id: dbEvent.id,
-        title: dbEvent.title,
-        description: dbEvent.description || undefined,
-        startTime: dbEvent.startTime,
-        endTime: dbEvent.endTime,
-        location: dbEvent.location || undefined,
-        attendees: [],
-        roomId: dbEvent.roomId || undefined,
-        status: mapEventStatus(dbEvent.status),
-        reminders: [],
-        createdAt: dbEvent.createdAt,
-        updatedAt: dbEvent.updatedAt
-      };
+      return toCalendarEvent(dbEvent);
     } catch (error) {
       console.error('Error creating calendar event:', error);
       return null;
@@ -112,19 +130,7 @@ export class CalendarService {
       orderBy: [{ startTime: 'asc' }, { id: 'asc' }]
     });
 
-    return dbEvents.map(event => ({
-      id: event.id,
-      title: event.title,
-      description: event.description || undefined,
-      startTime: event.startTime,
-      endTime: event.endTime,
-      location: event.location || undefined,
-      attendees: [],
-      status: mapEventStatus(event.status),
-      reminders: [],
-      createdAt: event.createdAt,
-      updatedAt: event.updatedAt
-    }));
+    return dbEvents.map(toCalendarEvent);
   }
 
   async deleteCalendarEvent(eventId: string): Promise<boolean> {
@@ -154,19 +160,7 @@ export class CalendarService {
         }
       });
 
-      return {
-        id: dbEvent.id,
-        title: dbEvent.title,
-        description: dbEvent.description || undefined,
-        startTime: dbEvent.startTime,
-        endTime: dbEvent.endTime,
-        location: dbEvent.location || undefined,
-        attendees: [],
-        status: mapEventStatus(dbEvent.status),
-        reminders: [],
-        createdAt: dbEvent.createdAt,
-        updatedAt: dbEvent.updatedAt
-      };
+      return toCalendarEvent(dbEvent);
     } catch (error) {
       console.error('Error updating calendar event:', error);
       return null;
@@ -194,6 +188,11 @@ export class CalendarService {
     diningTime: Date,
     provider: CalendarProvider
   ): Promise<CalendarEvent | null> {
+    // calendar_events.room_id references rooms.id, so resolve the shareable code first.
+    const room = await this.prisma.room.findUnique({
+      where: { code: roomCode.toUpperCase() },
+      select: { id: true }
+    });
     return this.createCalendarEvent(
       userId,
       `Dining at ${restaurantName}`,
@@ -202,7 +201,7 @@ export class CalendarService {
       provider,
       {
         description: `VoteDine dining event for room ${roomCode}`,
-        roomId: roomCode
+        roomId: room?.id
       }
     );
   }
