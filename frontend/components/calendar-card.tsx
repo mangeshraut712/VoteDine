@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Calendar, Clock, MapPin, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { readAuthToken } from "@/lib/auth-client";
+import { readAuthToken, sessionTokenStorage } from "@/lib/auth-client";
 import { isDemoMode } from "@/lib/demo";
 import { fetchUpcomingEvents, type UpcomingEvent } from "@/lib/calendar-client";
 
@@ -17,7 +17,7 @@ export default function CalendarCard() {
     if (isDemoMode) return;
     const fetchEvents = async () => {
       try {
-        setEvents(await fetchUpcomingEvents(readAuthToken(window.sessionStorage)));
+        setEvents(await fetchUpcomingEvents(readAuthToken(sessionTokenStorage())));
       } catch (error) {
         setLoadError(true);
         console.error("Failed to fetch calendar events:", error);

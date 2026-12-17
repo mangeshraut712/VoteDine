@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/card";
 import { InvitationLink } from "@/components/invitation-link";
 import { invitationPath } from "@/lib/room-invite";
-import { authenticateRequest, saveAuthToken } from "@/lib/auth-client";
+import { authenticateRequest, saveAuthToken, sessionTokenStorage } from "@/lib/auth-client";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -37,7 +37,12 @@ export default function RegisterPage() {
         setError(result.message);
         return;
       }
-      saveAuthToken(window.sessionStorage, result.token);
+      if (!saveAuthToken(sessionTokenStorage(), result.token)) {
+        setError(
+          "Signed in, but this browser is blocking site storage, so VoteDine can't keep you signed in. Allow site data for VoteDine and try again.",
+        );
+        return;
+      }
       router.push(invitationPath("/rooms", new URLSearchParams(window.location.search).get("code")));
     } finally {
       setIsSubmitting(false);

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DEMO_ROOM_ID, isDemoMode } from "@/lib/demo";
 import { invitationCode } from "@/lib/room-invite";
-import { readAuthToken } from "@/lib/auth-client";
+import { readAuthToken, sessionTokenStorage } from "@/lib/auth-client";
 
 export default function RoomsPage() {
   return (
@@ -47,7 +47,7 @@ function RoomForm({ invite }: { invite: string }) {
         return;
       }
 
-      const token = readAuthToken(window.sessionStorage);
+      const token = readAuthToken(sessionTokenStorage());
       const response = await fetch("/api/rooms", {
         method: "POST",
         headers: {
@@ -81,7 +81,7 @@ function RoomForm({ invite }: { invite: string }) {
     setError(null);
     setIsLoading(true);
     try {
-      const token = readAuthToken(window.sessionStorage);
+      const token = readAuthToken(sessionTokenStorage());
       const response = await fetch(`/api/rooms/${encodeURIComponent(code)}`);
       const data = await response.json().catch(() => null);
       if (!response.ok || !data?.success) {
