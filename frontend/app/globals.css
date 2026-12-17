@@ -397,3 +397,15 @@ select:focus {
 :is(header, main) .rounded-2xl { border-radius: .375rem; }
 :is(header, main) .shadow-lg { box-shadow: 3px 3px 0 rgb(86 44 22 / 15%); }
 header { border-bottom: 1px solid hsl(var(--border)); }
+
+.restaurant-search { max-width: 42rem; margin-bottom: 2rem; }
+.restaurant-search label { display: block; margin-bottom: .5rem; font-weight: 600; }
+.restaurant-search div { display: flex; gap: .5rem; }
+.restaurant-search input { min-width: 0; flex: 1; padding: .75rem; border: 1px solid currentColor; background: transparent; border-radius: .375rem; }
+.restaurant-search button { padding: .75rem 1rem; background: #952c19; color: white; border-radius: .375rem; }
+.restaurant-picture { display: grid; place-content: center; background: #fcf2dd; }
+.restaurant-picture > span { font: italic 6rem/1 Georgia,serif; color: #922b18; }
+main h1 { overflow-wrap: anywhere; }
+:root:not(.dark) main :is(.bg-white,.bg-gray-50) { background-color: #fffdf7; }
+:root:not(.dark) main .rounded-xl { border-radius: .5rem; }
+:root:not(.dark) main button.bg-orange-500 { background-color: #a22c17; color: white; }

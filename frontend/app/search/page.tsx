@@ -24,7 +24,7 @@ interface Restaurant {
 
 function SearchResults() {
   const searchParams = useSearchParams();
-  const query = searchParams.get("q");
+  const query = searchParams.get("q")?.trim();
   const [results, setResults] = useState<Restaurant[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -83,6 +83,15 @@ function SearchResults() {
         {query ? `Search results for "${query}"` : "Search Restaurants"}
       </h1>
 
+      <form role="search" method="get" className="restaurant-search">
+        <label htmlFor="restaurant-term">Restaurant or cuisine</label>
+        <div>
+          <input key={query} id="restaurant-term" name="q" type="search"
+            defaultValue={query ?? ""} placeholder="Try tacos or Mexican" required maxLength={120} />
+          <button type="submit">Search</button>
+        </div>
+      </form>
+
       {isLoading ? (
         <div className="text-center py-12">Searching...</div>
       ) : loadError ? (
@@ -96,7 +105,10 @@ function SearchResults() {
               key={restaurant.id}
               className="overflow-hidden hover:shadow-lg transition-shadow"
             >
-              <div className="h-48 bg-gray-200 relative">
+              <div className="h-48 relative restaurant-picture">
+                {!restaurant.image_url && (
+                  <span aria-hidden="true">{restaurant.name.slice(0, 1)}</span>
+                )}
                 {restaurant.image_url && (
                   <Image
                     src={restaurant.image_url}
