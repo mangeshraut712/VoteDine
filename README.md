@@ -6,6 +6,10 @@ VoteDine helps a group decide where to eat. Create a room, add restaurants, vote
 
 The GitHub Pages site is a **static demo** of the Next.js frontend (no backend secrets). Full voting, Yelp search, and sockets need the local stack below.
 
+Search for a restaurant and compare choices in the sample vote. Set up the backend and database for a shared live session.
+
+[Architecture](docs/ARCHITECTURE.md) · [Database setup](docs/DATABASE_MIGRATIONS.md) · [Web client](frontend) · [All guides](docs/README.md)
+
 ## Screenshots
 
 Unframed capture of the [live demo](https://mangeshraut712.github.io/VoteDine/) home page, taken with headless Chromium on 22 October 2026:
