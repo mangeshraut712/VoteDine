@@ -55,7 +55,7 @@ export function PageLoader() {
         <div className="fixed inset-0 bg-white z-50 flex items-center justify-center">
             <div className="w-full max-w-md px-8">
                 <div className="text-center mb-8">
-                    <div className="w-16 h-16 bg-gradient-to-br from-orange-500 to-pink-500 rounded-2xl flex items-center justify-center mx-auto mb-4 animate-pulse-glow">
+                    <div className="w-16 h-16 bg-primary rounded-2xl flex items-center justify-center mx-auto mb-4 animate-pulse-glow">
                         <svg
                             className="w-8 h-8 text-white"
                             fill="none"
@@ -79,7 +79,7 @@ export function PageLoader() {
                 {/* Progress Bar */}
                 <div className="relative h-2 bg-gray-100 rounded-full overflow-hidden">
                     <div
-                        className="absolute inset-y-0 left-0 bg-gradient-to-r from-orange-500 to-pink-500 rounded-full transition-all duration-300 ease-out"
+                        className="absolute inset-y-0 left-0 bg-primary rounded-full transition-all duration-300 ease-out"
                         style={{ width: `${progress}%` }}
                     >
                         <div className="absolute inset-0 animate-shimmer" />

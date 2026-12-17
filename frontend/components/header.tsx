@@ -87,10 +87,10 @@ export default function Header() {
             href="/"
             className="flex items-center gap-2 group relative z-50"
           >
-            <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-pink-500 rounded-xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+            <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
               <Users className="w-6 h-6 text-white" />
             </div>
-            <span className="font-display text-xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent hidden sm:block">
+            <span className="font-display text-xl font-bold text-foreground hidden sm:block">
               VoteDine
             </span>
           </Link>
@@ -207,7 +207,7 @@ export default function Header() {
             <Link href="/rooms">
               <Button
                 size="sm"
-                className="bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white font-semibold shadow-md hover:shadow-lg interactive-scale"
+                className="bg-primary hover:bg-primary/90 text-white font-semibold shadow-md hover:shadow-lg interactive-scale"
               >
                 Create Room
               </Button>
@@ -298,7 +298,7 @@ export default function Header() {
               </InvitationLink>
               <Link href="/rooms" className="block">
                 <Button
-                  className="w-full justify-center bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white font-semibold"
+                  className="w-full justify-center bg-primary hover:bg-primary/90 text-white font-semibold"
                   size="lg"
                 >
                   Create Room

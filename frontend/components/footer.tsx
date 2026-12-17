@@ -1,14 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {
-  Twitter,
-  Github,
-  Linkedin,
-  Instagram,
-  Mail,
-  Heart,
-} from "lucide-react";
+import { Github } from "lucide-react";
 
 const footerLinks = {
   product: [
@@ -23,30 +16,21 @@ const footerLinks = {
     { label: "Search Restaurants", href: "/search" },
     { label: "Languages", href: "/languages" },
   ],
-  company: [
-    { label: "About", href: "/about" },
-    { label: "Privacy Policy", href: "/privacy" },
-    { label: "Terms of Service", href: "/terms" },
-    { label: "Contact", href: "/contact" },
-  ],
 };
 
 const socialLinks = [
-  { icon: Twitter, href: "https://twitter.com", label: "Twitter" },
-  { icon: Github, href: "https://github.com", label: "GitHub" },
-  { icon: Linkedin, href: "https://linkedin.com", label: "LinkedIn" },
-  { icon: Instagram, href: "https://instagram.com", label: "Instagram" },
+  { icon: Github, href: "https://github.com/mangeshraut712/VoteDine", label: "VoteDine on GitHub" },
 ];
 
 export default function Footer() {
   return (
     <footer className="bg-white border-t border-gray-100">
       <div className="container mx-auto px-4 py-12">
-        <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
           {/* Brand Column */}
           <div className="lg:col-span-2">
             <Link href="/" className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center">
+              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
                 <span className="text-white font-bold text-lg">V</span>
               </div>
               <span className="font-display text-xl font-semibold text-gray-900">
@@ -106,22 +90,6 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Company Links */}
-          <div>
-            <h3 className="font-semibold text-gray-900 mb-4">Company</h3>
-            <ul className="space-y-3">
-              {footerLinks.company.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="text-sm text-gray-500 hover:text-orange-500 transition-colors"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
         </div>
 
         {/* Bottom Bar */}
@@ -129,16 +97,6 @@ export default function Footer() {
           <p className="text-sm text-gray-400">
             © {new Date().getFullYear()} VoteDine. All rights reserved.
           </p>
-          <p className="text-sm text-gray-400 flex items-center gap-1">
-            Made with <Heart className="w-4 h-4 text-red-400 fill-red-400" /> for food lovers
-          </p>
-          <a
-            href="mailto:hello@votedine.com"
-            className="text-sm text-gray-500 hover:text-orange-500 flex items-center gap-2 transition-colors"
-          >
-            <Mail className="w-4 h-4" />
-            hello@votedine.com
-          </a>
         </div>
       </div>
     </footer>

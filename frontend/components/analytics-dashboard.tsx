@@ -86,7 +86,7 @@ const StatCard = ({
   };
 
   return (
-    <Card className="group hover:shadow-lg transition-all duration-300 card-hover border-0 bg-gradient-to-br from-white to-gray-50">
+    <Card className="group hover:shadow-lg transition-all duration-300 card-hover border-0 bg-card">
       <CardContent className="p-6">
         <div className="flex items-start justify-between mb-4">
           <div className={`w-12 h-12 bg-gradient-to-br ${color} rounded-xl flex items-center justify-center shadow-md group-hover:scale-110 transition-transform`}>
@@ -253,7 +253,7 @@ export default function AnalyticsDashboard() {
                 return (
                   <div key={trend.date} className="flex-1 flex flex-col items-center gap-2">
                     <div
-                      className="w-full bg-gradient-to-t from-orange-500 to-pink-500 rounded-t-lg hover:from-orange-600 hover:to-pink-600 transition-all cursor-pointer group relative"
+                      className="w-full bg-primary rounded-t-lg hover:from-orange-600 hover:to-pink-600 transition-all cursor-pointer group relative"
                       style={{
                         height: `${height}%`,
                         minHeight: "20px",
@@ -326,7 +326,7 @@ export default function AnalyticsDashboard() {
                     </div>
                     <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-gradient-to-r from-orange-500 to-pink-500 rounded-full transition-all duration-500"
+                        className="h-full bg-primary rounded-full transition-all duration-500"
                         style={{ width: `${percentage}%` }}
                       />
                     </div>

@@ -81,7 +81,7 @@ export default function LoginPage() {
                 {error}
               </p>
             )}
-            <Button type="submit" disabled={isSubmitting} className="w-full bg-blue-600 hover:bg-blue-700 text-white">
+            <Button type="submit" disabled={isSubmitting} className="w-full bg-primary hover:bg-primary/90 text-white">
               {isSubmitting ? "Signing in..." : "Sign In"}
             </Button>
             <div className="text-center text-sm text-gray-500">
