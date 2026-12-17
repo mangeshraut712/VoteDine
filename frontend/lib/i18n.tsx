@@ -105,22 +105,43 @@ const I18nContext = createContext<I18nContextValue | undefined>(undefined);
 
 const storageKey = "votedine-locale";
 
+// `in` also matches inherited keys such as "constructor", so only own keys count.
+export function isLocale(value: unknown): value is Locale {
+  return typeof value === "string" && Object.hasOwn(translations, value);
+}
+
 function resolveNavigatorLocale(): Locale {
   if (typeof navigator === "undefined") {
     return "en";
   }
-  const language = navigator.language.split("-")[0] as Locale;
-  return language in translations ? language : "en";
+  const language = (navigator.language || "").split("-")[0]?.toLowerCase();
+  return isLocale(language) ? language : "en";
+}
+
+// Storage can throw (blocked cookies, Safari private mode, quota), so a failed read
+// or write must not break the provider.
+function readStoredLocale(): Locale | null {
+  try {
+    const stored = window.localStorage.getItem(storageKey);
+    return isLocale(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeLocale(locale: Locale) {
+  try {
+    window.localStorage.setItem(storageKey, locale);
+  } catch {
+    // The choice still applies for this session.
+  }
 }
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocale] = useState<Locale>("en");
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(storageKey) as Locale | null;
-    setLocale(
-      stored && stored in translations ? stored : resolveNavigatorLocale(),
-    );
+    setLocale(readStoredLocale() ?? resolveNavigatorLocale());
   }, []);
 
   useEffect(() => {
@@ -131,9 +152,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     () => ({
       locale,
       setLocale: (next) => {
-        if (!(next in translations)) return;
+        if (!isLocale(next)) return;
         setLocale(next);
-        window.localStorage.setItem(storageKey, next);
+        storeLocale(next);
       },
       t: (key) => translations[locale][key],
       supportedLocales: Object.keys(translations) as Locale[],
