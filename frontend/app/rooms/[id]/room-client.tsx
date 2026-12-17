@@ -18,7 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { demoRoom, isDemoMode } from "@/lib/demo";
-import { readAuthToken } from "@/lib/auth-client";
+import { readAuthToken, sessionTokenStorage } from "@/lib/auth-client";
 import { nextVoteTotal, sumVoteCount } from "@/lib/votes";
 
 function RoomSocketError({ message }: { message: string | null }) {
@@ -99,7 +99,7 @@ export default function RoomClient({ id }: { id: string }) {
     };
 
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:3001";
-    const token = readAuthToken(window.sessionStorage);
+    const token = readAuthToken(sessionTokenStorage());
     const newSocket = io(socketUrl, token ? { auth: { token } } : undefined);
 
     const guestName = "Guest-" + Math.floor(Math.random() * 1000);
@@ -253,7 +253,7 @@ export default function RoomClient({ id }: { id: string }) {
       });
       return;
     }
-    if (!readAuthToken(window.sessionStorage)) {
+    if (!readAuthToken(sessionTokenStorage())) {
       setError("Sign in to vote");
       return;
     }
