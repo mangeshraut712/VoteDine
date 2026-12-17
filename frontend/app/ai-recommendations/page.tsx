@@ -84,13 +84,11 @@ export default function AIRecommendationsPage() {
     fetchRecommendations();
   }, []);
 
-  const handleAccept = (restaurantId: number) => {
-    console.log("Accepted recommendation:", restaurantId);
-    // TODO: Add to room or navigate
-  };
+  const [pick, setPick] = useState<number | null>(null);
+  const choice = recommendations.find((item) => item.restaurantId === pick);
 
   return (
-    <div className="min-h-screen bg-white pt-24 pb-16">
+    <div className="min-h-screen bg-background pt-24 pb-16">
       <div className="container mx-auto px-4">
         <div className="max-w-2xl mx-auto">
           {/* Header */}
@@ -103,10 +101,17 @@ export default function AIRecommendationsPage() {
             </p>
           </div>
 
-          {/* Recommendations */}
+          <div role="status" className="text-center">
+            {choice && (
+              <p className="mb-4 border-y border-current p-3">
+                Your pick for this visit: <strong>{choice.name}</strong>. This choice stays on this page.
+                <button type="button" className="ml-2 underline" onClick={() => setPick(null)}>Clear</button>
+              </p>
+            )}
+          </div>
           <AIRecommendations
             recommendations={recommendations}
-            onAcceptRecommendation={handleAccept}
+            onAcceptRecommendation={setPick}
             onRequestNew={fetchRecommendations}
             isLoading={isLoading}
           />
