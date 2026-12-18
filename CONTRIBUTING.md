@@ -26,3 +26,7 @@ npm run type-check
 The two Vitest commands run once and exit. In an interactive terminal, plain `npm test` can wait for file changes in the backend before the frontend tests start.
 
 Prefer small focused changes with a clear description of what broke and how you verified the fix.
+
+## Documentation map
+
+See [REPOSITORY_GUIDE.md](REPOSITORY_GUIDE.md) for project references and documentation maintenance rules.
