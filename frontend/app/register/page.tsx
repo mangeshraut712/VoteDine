@@ -21,6 +21,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -38,9 +39,9 @@ export default function RegisterPage() {
         return;
       }
       if (!saveAuthToken(sessionTokenStorage(), result.token)) {
-        setError(
-          "Signed in, but this browser is blocking site storage, so VoteDine can't keep you signed in. Allow site data for VoteDine and try again.",
-        );
+        setPassword("");
+        setConfirmPassword("");
+        setNeedsSignIn(true);
         return;
       }
       router.push(invitationPath("/rooms", new URLSearchParams(window.location.search).get("code")));
@@ -48,6 +49,21 @@ export default function RegisterPage() {
       setIsSubmitting(false);
     }
   };
+
+  if (needsSignIn) {
+    return (
+      <div className="container mx-auto max-w-md px-4 py-16">
+        <h1 className="text-2xl font-semibold">Sign in to continue</h1>
+        <p role="alert" className="my-4">
+          Account created, but this browser could not save your session. Allow site data for VoteDine,
+          then sign in with your new account.
+        </p>
+        <InvitationLink href="/login" className="text-blue-600 hover:underline">
+          Sign in
+        </InvitationLink>
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto px-4 py-16 flex justify-center">
