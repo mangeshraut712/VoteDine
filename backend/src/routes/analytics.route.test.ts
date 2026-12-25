@@ -45,6 +45,37 @@ describe("analytics overview", () => {
     expect(restaurant.groupBy).not.toHaveBeenCalled();
     await app.close();
   });
+  it("returns the same top cuisine when tied vote rows arrive in a different order", async () => {
+    const thai = { voteCount: 1, restaurant: { cuisine: "Thai" } };
+    const italian = { voteCount: 2, restaurant: { cuisine: "Italian" } };
+    let cuisineRows = [thai, italian, thai];
+    const app: FastifyInstance = Fastify({ logger: false });
+    app.decorate("prisma", {
+      room: { count: vi.fn(async () => 1) },
+      user: { count: vi.fn(async () => 1) },
+      restaurant: { count: vi.fn(async () => 3), findMany: vi.fn(async () => []) },
+      vote: {
+        aggregate: vi.fn(async () => ({ _sum: { voteCount: 4 } })),
+        groupBy: vi.fn(async () => []),
+        findMany: vi.fn(async (args: { select?: { restaurant?: unknown } }) =>
+          args.select?.restaurant ? cuisineRows : []),
+      },
+    } as unknown as PrismaClient);
+    await app.register(analyticsRoutes);
+
+    try {
+      const first = await app.inject({ method: "GET", url: "/overview" });
+      cuisineRows = [italian, thai, thai];
+      const second = await app.inject({ method: "GET", url: "/overview" });
+      expect(first.statusCode).toBe(200);
+      expect(second.statusCode).toBe(200);
+      expect([first.json().data.topCuisine, second.json().data.topCuisine])
+        .toEqual(["Italian", "Italian"]);
+    } finally {
+      await app.close();
+    }
+  });
+
   it("omits restaurants whose votes were all retracted from topRestaurants", async () => {
     const app: FastifyInstance = Fastify({ logger: false });
     app.decorate("prisma", {

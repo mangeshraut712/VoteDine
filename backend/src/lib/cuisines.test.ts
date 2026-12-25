@@ -11,6 +11,14 @@ describe("topCuisineByVotes", () => {
     ])).toBe("Mexican");
   });
 
+  it("breaks tied cuisine totals consistently regardless of row order", () => {
+    const thai = { cuisine: "Thai", votes: 1 };
+    const italian = { cuisine: "Italian", votes: 2 };
+    expect(topCuisineByVotes([thai, italian, thai])).toBe("Italian");
+    expect(topCuisineByVotes([italian, thai, thai])).toBe("Italian");
+    expect(topCuisineByVotes([thai, thai, italian])).toBe("Italian");
+  });
+
   it("ignores blank cuisines and non-positive totals", () => {
     expect(topCuisineByVotes([
       { cuisine: null, votes: 20 },
@@ -22,5 +30,6 @@ describe("topCuisineByVotes", () => {
 
   it("falls back when nothing has been voted", () => {
     expect(topCuisineByVotes([])).toBe("Mixed");
+    expect(topCuisineByVotes([{ cuisine: "Italian", votes: 0 }])).toBe("Mixed");
   });
 });
