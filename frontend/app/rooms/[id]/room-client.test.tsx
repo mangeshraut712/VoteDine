@@ -76,6 +76,38 @@ describe("room socket errors", () => {
     vi.unstubAllEnvs();
   });
 
+  it("keeps closed results readable without live actions or a misleading join error", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
+      ...roomPayload, data: { ...roomPayload.data, isActive: false },
+    })));
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Sunset Tacos");
+    act(() => socketHarness.emit("error", { message: "Room not found" }));
+
+    expect(screen.getByText("Voting closed")).toBeTruthy();
+    expect(screen.getByText("4")).toBeTruthy();
+    expect(screen.queryByText("Room not found")).toBeNull();
+    expect(screen.queryByText("Show invitation QR code")).toBeNull();
+    expect(screen.queryByLabelText("Restaurant name")).toBeNull();
+    expect(screen.queryByLabelText("Add restaurant")).toBeNull();
+    expect(screen.queryByLabelText("Upvote Sunset Tacos")).toBeNull();
+    expect(screen.queryByLabelText("Downvote Sunset Tacos")).toBeNull();
+  });
+
+  it("checks the room after a rejected rejoin and shows the final snapshot", async () => {
+    render(<RoomClient id="room-1" />);
+    await screen.findByLabelText("Upvote Sunset Tacos");
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
+      ...roomPayload, data: { ...roomPayload.data, isActive: false, roomRestaurants: [] },
+    })));
+    act(() => socketHarness.emit("error", { message: "Room not found" }));
+
+    expect(await screen.findByText("Voting closed")).toBeTruthy();
+    expect(screen.getByText("No restaurants were added.")).toBeTruthy();
+    expect(screen.queryByText("Room not found")).toBeNull();
+    expect(screen.queryByLabelText("Add restaurant")).toBeNull();
+  });
+
   it("renders a local QR invitation under the configured site path", async () => {
     vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/VoteDine");
     vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
