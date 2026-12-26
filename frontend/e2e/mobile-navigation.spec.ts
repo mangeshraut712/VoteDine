@@ -50,3 +50,19 @@ test("moving focus to the page dismisses the open menu", async ({ page }) => {
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(language).toBeFocused();
 });
+
+test("an intermediate body focus does not swallow a language click", async ({ page }) => {
+  await page.getByRole("button", { name: "Toggle menu" }).click();
+  const menu = page.locator("#mobile-navigation");
+  await menu.getByRole("searchbox").focus();
+  // Simulate a browser returning focus to the document before the button's click.
+  await page.evaluate(() => {
+    document.body.tabIndex = -1;
+    document.addEventListener("mousedown", () => document.body.focus({ preventScroll: true }), {
+      once: true,
+    });
+  });
+  await menu.getByRole("button", { name: "FR", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await expect(menu).toBeVisible();
+});

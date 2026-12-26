@@ -79,6 +79,8 @@ export default function Header() {
       menuToggle.current?.focus({ preventScroll: true });
     };
     const dismissOutside = (event: Event) => {
+      // Body focus can be temporary between pointerdown and click inside the menu.
+      if (event.type === "focusin" && event.target === document.body) return;
       if (event.target instanceof Node && !header.current?.contains(event.target)) {
         setMobileMenuOpen(false);
       }
