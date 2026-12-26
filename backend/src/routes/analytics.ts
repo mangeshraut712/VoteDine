@@ -28,7 +28,7 @@ export async function analyticsRoutes(
       fastify.prisma.vote.groupBy({
         by: ["restaurantId"],
         _sum: { voteCount: true },
-        orderBy: { _sum: { voteCount: "desc" } },
+        orderBy: [{ _sum: { voteCount: "desc" } }, { restaurantId: "asc" }],
         take: 5,
       }),
       fastify.prisma.vote.findMany({
@@ -94,11 +94,7 @@ export async function analyticsRoutes(
           not: null,
         },
       },
-      orderBy: {
-        _count: {
-          cuisine: "desc",
-        },
-      },
+      orderBy: [{ _count: { cuisine: "desc" } }, { cuisine: "asc" }],
       take: 6,
     });
 
