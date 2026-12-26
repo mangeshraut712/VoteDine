@@ -40,6 +40,7 @@ interface Participant {
 }
 
 interface RoomState {
+  closed?: boolean;
   name: string;
   code: string;
   users: Array<{ name: string; isHost: boolean; userId?: number; guestName?: string }>;
@@ -85,6 +86,15 @@ export default function RoomClient({ id }: { id: string }) {
     let request: AbortController | undefined;
     let pending: Update[] | undefined;
     let loaded = false;
+    let closed = false;
+    let refreshQueued = false;
+
+    // A rejected join may race a successful room read. Keep that result as
+    // a fallback and coalesce notifications into one subsequent refresh.
+    const refreshResults = () => {
+      if (pending) refreshQueued = true;
+      else void loadRoom();
+    };
     setPeers([]);
     setIsConnected(false);
     setRoomState(null);
@@ -104,6 +114,12 @@ export default function RoomClient({ id }: { id: string }) {
 
     const guestName = "Guest-" + Math.floor(Math.random() * 1000);
     newSocket.on("connect", () => {
+      if (closed) {
+        // A final write may have completed while disconnected. Read it
+        // without attempting to join a room that no longer accepts members.
+        refreshResults();
+        return;
+      }
       setIsConnected(true);
       newSocket.emit("join-room", {
         roomId: id,
@@ -159,6 +175,8 @@ export default function RoomClient({ id }: { id: string }) {
     });
 
     newSocket.on("error", (err) => {
+      if (err.message === "Room not found") refreshResults();
+      if (closed) return;
       setSocketError({ roomId: id, message: err.message || "An error occurred" });
     });
 
@@ -184,6 +202,7 @@ export default function RoomClient({ id }: { id: string }) {
           return;
         }
         const snapshot: RoomState = {
+          closed: closed || data.data.isActive === false,
           name: data.data.name,
           code: data.data.code,
           users:
@@ -213,6 +232,14 @@ export default function RoomClient({ id }: { id: string }) {
               })
             ) || [],
         };
+        if (snapshot.closed) {
+          // Writes accepted before closure can still arrive after this read.
+          // Keep result listeners until cleanup, but stop tracking live presence.
+          closed = true;
+          setIsConnected(false);
+          setPeers([]);
+          dismissSocketError();
+        }
         setRoomState(updates.reduce((room, update) => update(room), snapshot));
         loaded = true;
         setError(null);
@@ -222,7 +249,13 @@ export default function RoomClient({ id }: { id: string }) {
         if (loaded) setStaleRoom(id);
         else setError("Failed to load room");
       } finally {
-        if (pending === updates) pending = undefined;
+        if (pending === updates) {
+          pending = undefined;
+          if (refreshQueued && !signal.aborted) {
+            refreshQueued = false;
+            void loadRoom();
+          }
+        }
       }
     };
 
@@ -230,7 +263,7 @@ export default function RoomClient({ id }: { id: string }) {
     // after the server confirms membership on each connection.
     reloadRoom.current = loadRoom;
     void loadRoom();
-    newSocket.on("room-joined", loadRoom);
+    newSocket.on("room-joined", () => closed ? refreshResults() : loadRoom());
 
     return () => {
       reloadRoom.current = null;
@@ -330,12 +363,13 @@ export default function RoomClient({ id }: { id: string }) {
     );
   }
 
+  const closed = roomState.closed;
   const participants = [...roomState.users];
   const accounts = new Set(participants.map((user) => user.userId));
   // The database has per-room unique keys for accounts and guest names.
   // Two socket-only guests may still happen to share a display name.
   const savedGuests = new Set(participants.map((user) => user.guestName));
-  for (const peer of peers) {
+  for (const peer of closed ? [] : peers) {
     if (peer.userId !== undefined) {
       if (accounts.has(peer.userId)) continue;
       accounts.add(peer.userId);
@@ -380,42 +414,54 @@ export default function RoomClient({ id }: { id: string }) {
                 <span className="text-sm text-gray-500">Code:</span>
                 <RoomCode key={roomState.code || id} code={roomState.code || id} />
               </div>
-              <div className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-600 rounded-xl">
-                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-                <span className="text-sm font-medium">
-                  {isDemoMode ? "Demo" : isConnected ? "Live" : "Connecting..."}
+              {closed ? (
+                <span role="status" className="rounded-xl bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700">
+                  Voting closed
                 </span>
-              </div>
+              ) : (
+                <div className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-600 rounded-xl">
+                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+                  <span className="text-sm font-medium">
+                    {isDemoMode ? "Demo" : isConnected ? "Live" : "Connecting..."}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
-          <RoomInvite key={roomState.code || id} code={roomState.code || id} />
+          {closed ? (
+            <p className="mb-6 text-sm text-gray-600">Final results are shown below.</p>
+          ) : (
+            <RoomInvite key={roomState.code || id} code={roomState.code || id} />
+          )}
 
           <div className="grid lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 bg-white border border-gray-100 rounded-2xl p-6">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">Restaurants</h2>
 
-              <div className="flex gap-2 mb-6">
-                <Input
-                  aria-label="Restaurant name"
-                  placeholder="Add a restaurant..."
-                  value={newRestaurant}
-                  onChange={(e) => setNewRestaurant(e.target.value)}
-                  className="flex-1 h-12 rounded-xl border-gray-200"
-                />
-                <Button
-                  type="button"
-                  onClick={addRestaurant}
-                  aria-label="Add restaurant"
-                  className="h-12 px-6 bg-orange-500 hover:bg-orange-600 text-white rounded-xl"
-                >
-                  <Plus className="w-5 h-5" />
-                </Button>
-              </div>
+              {!closed && (
+                <div className="flex gap-2 mb-6">
+                  <Input
+                    aria-label="Restaurant name"
+                    placeholder="Add a restaurant..."
+                    value={newRestaurant}
+                    onChange={(e) => setNewRestaurant(e.target.value)}
+                    className="flex-1 h-12 rounded-xl border-gray-200"
+                  />
+                  <Button
+                    type="button"
+                    onClick={addRestaurant}
+                    aria-label="Add restaurant"
+                    className="h-12 px-6 bg-orange-500 hover:bg-orange-600 text-white rounded-xl"
+                  >
+                    <Plus className="w-5 h-5" />
+                  </Button>
+                </div>
+              )}
 
               {roomState.restaurants.length === 0 ? (
                 <div className="text-center py-12 text-gray-400">
-                  <p>No restaurants yet. Add one to start voting!</p>
+                  <p>{closed ? "No restaurants were added." : "No restaurants yet. Add one to start voting!"}</p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -429,25 +475,29 @@ export default function RoomClient({ id }: { id: string }) {
                         <p className="text-sm text-gray-500">{restaurant.cuisine}</p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleVote(restaurant.id, true)}
-                          aria-label={`Upvote ${restaurant.name}`}
-                          className="p-2 text-gray-400 hover:text-green-500 hover:bg-green-50 rounded-lg transition-colors"
-                        >
-                          <ThumbsUp className="w-5 h-5" />
-                        </button>
+                        {!closed && (
+                          <button
+                            type="button"
+                            onClick={() => handleVote(restaurant.id, true)}
+                            aria-label={`Upvote ${restaurant.name}`}
+                            className="p-2 text-gray-400 hover:text-green-500 hover:bg-green-50 rounded-lg transition-colors"
+                          >
+                            <ThumbsUp className="w-5 h-5" />
+                          </button>
+                        )}
                         <span className="px-3 py-1 bg-white rounded-lg font-semibold text-gray-900 min-w-[40px] text-center">
                           {restaurant.votes}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => handleVote(restaurant.id, false)}
-                          aria-label={`Downvote ${restaurant.name}`}
-                          className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                        >
-                          <ThumbsDown className="w-5 h-5" />
-                        </button>
+                        {!closed && (
+                          <button
+                            type="button"
+                            onClick={() => handleVote(restaurant.id, false)}
+                            aria-label={`Downvote ${restaurant.name}`}
+                            className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                          >
+                            <ThumbsDown className="w-5 h-5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -460,7 +510,7 @@ export default function RoomClient({ id }: { id: string }) {
                 <Users className="w-5 h-5 text-gray-400" />
                 <h2 className="text-lg font-semibold text-gray-900">Participants</h2>
                 <span className="text-sm text-gray-400">
-                  ({participants.length || 1})
+                  ({closed ? participants.length : participants.length || 1})
                 </span>
               </div>
 
@@ -479,7 +529,7 @@ export default function RoomClient({ id }: { id: string }) {
                   ))
                 ) : (
                   <div className="text-center py-6 text-gray-400">
-                    <p className="text-sm">Just you for now...</p>
+                    <p className="text-sm">{closed ? "No participants recorded." : "Just you for now..."}</p>
                   </div>
                 )}
               </div>

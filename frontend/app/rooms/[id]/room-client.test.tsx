@@ -76,6 +76,158 @@ describe("room socket errors", () => {
     vi.unstubAllEnvs();
   });
 
+  it("keeps closed results readable without live actions or a misleading join error", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
+      ...roomPayload, data: { ...roomPayload.data, isActive: false },
+    })));
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Sunset Tacos");
+    act(() => socketHarness.emit("error", { message: "Room not found" }));
+
+    expect(screen.getByText("Voting closed")).toBeTruthy();
+    expect(screen.getByText("4")).toBeTruthy();
+    expect(screen.queryByText("Room not found")).toBeNull();
+    expect(screen.queryByText("Show invitation QR code")).toBeNull();
+    expect(screen.queryByLabelText("Restaurant name")).toBeNull();
+    expect(screen.queryByLabelText("Add restaurant")).toBeNull();
+    expect(screen.queryByLabelText("Upvote Sunset Tacos")).toBeNull();
+    expect(screen.queryByLabelText("Downvote Sunset Tacos")).toBeNull();
+  });
+
+  it("checks the room after a rejected rejoin and shows the final snapshot", async () => {
+    render(<RoomClient id="room-1" />);
+    await screen.findByLabelText("Upvote Sunset Tacos");
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
+      ...roomPayload, data: { ...roomPayload.data, isActive: false, roomRestaurants: [] },
+    })));
+    act(() => socketHarness.emit("error", { message: "Room not found" }));
+
+    expect(await screen.findByText("Voting closed")).toBeTruthy();
+    expect(screen.getByText("No restaurants were added.")).toBeTruthy();
+    expect(screen.queryByText("Room not found")).toBeNull();
+    expect(screen.queryByLabelText("Add restaurant")).toBeNull();
+  });
+
+  it.each(["initial load", "refresh"])("rechecks a rejected join during %s", async (phase) => {
+    if (phase === "refresh") {
+      render(<RoomClient id="room-1" />);
+      await screen.findByText("Sunset Tacos");
+    }
+    let finish!: (value: Response) => void;
+    vi.mocked(fetch)
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        success: true, data: { ...roomPayload.data, isActive: false },
+      })));
+    if (phase === "initial load") render(<RoomClient id="room-1" />);
+    else act(() => socketHarness.emit("room-joined", {}));
+
+    await act(async () => {
+      socketHarness.emit("error", { message: "Room not found" });
+      finish(new Response(JSON.stringify(roomPayload)));
+    });
+    expect(screen.getByText("Voting closed")).toBeTruthy();
+    expect(screen.queryByLabelText("Upvote Sunset Tacos")).toBeNull();
+    expect(screen.queryByText("Room not found")).toBeNull();
+  });
+
+  it("replays buffered totals and keeps late writes visible without reopening voting", async () => {
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Sunset Tacos");
+    let finish!: (value: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    await act(async () => {
+      socketHarness.emit("room-joined", {});
+      socketHarness.emit("vote-updated", { restaurantId: 1, votes: 9 });
+      socketHarness.emit("restaurant-added", { restaurant: { id: 2, name: "Pasta" } });
+      finish(new Response(JSON.stringify({
+        success: true, data: { ...roomPayload.data, isActive: false },
+      })));
+    });
+    expect(screen.getByText("9")).toBeTruthy();
+    expect(screen.getByText("Pasta")).toBeTruthy();
+    act(() => {
+      socketHarness.emit("vote-updated", { restaurantId: 2, votes: 11 });
+      socketHarness.emit("restaurant-added", { restaurant: { id: 3, name: "Noodles" } });
+      socketHarness.emit("user-joined", { guestName: "Late", socketId: "new" });
+    });
+    expect(screen.getByText("11")).toBeTruthy();
+    expect(screen.getByText("Noodles")).toBeTruthy();
+    expect(screen.queryByText("Late")).toBeNull();
+    expect(screen.getByText("Voting closed")).toBeTruthy();
+    expect(screen.queryByLabelText("Upvote Pasta")).toBeNull();
+  });
+
+  it.each([false, true])("refreshes closed totals on reconnect without rejoining (retry: %s)", async (retry) => {
+    const snapshot = (voteCount: number, isActive: boolean) => new Response(JSON.stringify({
+      success: true,
+      data: {
+        ...roomPayload.data, isActive,
+        roomRestaurants: [{ restaurant: { id: 1, name: "Sunset Tacos", voteCount } }],
+      },
+    }));
+    vi.mocked(fetch).mockResolvedValueOnce(snapshot(4, false));
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Voting closed");
+    socketHarness.socket.emit.mockClear();
+    act(() => socketHarness.emit("disconnect", {}));
+    if (retry) vi.mocked(fetch).mockRejectedValueOnce(new Error("offline"));
+    // Even a stale active flag must not restore live actions after closure.
+    vi.mocked(fetch).mockResolvedValueOnce(snapshot(9, retry));
+    act(() => socketHarness.emit("connect", {}));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    if (retry) {
+      fireEvent.click(await screen.findByRole("button", { name: "Retry refresh" }));
+    }
+    expect(await screen.findByText("9")).toBeTruthy();
+    expect(socketHarness.socket.emit).not.toHaveBeenCalled();
+    expect(screen.getByText("Voting closed")).toBeTruthy();
+    expect(screen.queryByLabelText("Upvote Sunset Tacos")).toBeNull();
+    expect(screen.queryByLabelText("Add restaurant")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each(["room-joined", "error"])("updates closed totals after a delayed %s", async (event) => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        success: true, data: { ...roomPayload.data, isActive: false },
+      })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        success: true, data: { ...roomPayload.data, isActive: false, roomRestaurants: [
+          { restaurant: { id: 2, name: "Late addition", voteCount: 9 } },
+        ] },
+      })));
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Voting closed");
+    await act(async () => socketHarness.emit(event, { message: "Room not found" }));
+    expect(screen.getByText("Late addition")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByLabelText("Upvote Late addition")).toBeNull();
+  });
+
+  it.each(["initial load", "refresh"])("keeps pending closed results when rechecking fails during %s", async (phase) => {
+    if (phase === "refresh") {
+      render(<RoomClient id="room-1" />);
+      await screen.findByText("Sunset Tacos");
+    }
+    let finish!: (value: Response) => void;
+    vi.mocked(fetch)
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockRejectedValueOnce(new Error("offline"));
+    if (phase === "initial load") render(<RoomClient id="room-1" />);
+    else act(() => socketHarness.emit("room-joined", {}));
+    await act(async () => {
+      socketHarness.emit("error", { message: "Room not found" });
+      finish(new Response(JSON.stringify({
+        success: true, data: { ...roomPayload.data, isActive: false },
+      })));
+    });
+    expect(screen.getByText("Voting closed")).toBeTruthy();
+    expect(screen.getByText("4")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("refresh");
+    expect(screen.queryByLabelText("Upvote Sunset Tacos")).toBeNull();
+  });
+
   it("renders a local QR invitation under the configured site path", async () => {
     vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/VoteDine");
     vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
