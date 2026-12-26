@@ -102,6 +102,7 @@ Group restaurant decisions with real-time voting, live updates, and restaurant d
 - **VoteDine AI**: Personalized picks tuned to group vibe and budget
 - **Preference Learning**: Learns from past votes and cuisines
 - **Confidence Scoring**: See why each pick matches the group
+- **Pick a restaurant**: Refresh keeps your pick while the restaurant remains in the results. If it drops out or the refresh fails, choose again. Clear returns keyboard focus to the restaurant when its card is visible.
 
 ### Voice Commands
 - **Hands-Free Control**: Create rooms, search cuisines, and view analytics by voice

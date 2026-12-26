@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AIRecommendationsPage from "./page";
 
-describe("AI recommendations after a failed request", () => {
+describe("AI recommendation choices", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
@@ -51,8 +57,75 @@ describe("AI recommendations after a failed request", () => {
     await waitFor(() => {
       expect(screen.queryByText("Harbor Ramen")).toBeNull();
       expect(
-        screen.getByText("No recommendations yet. Click refresh to get AI picks!"),
+        screen.getByText(
+          "No recommendations yet. Click refresh to get AI picks!",
+        ),
       ).toBeTruthy();
     });
+  });
+
+  const restaurant = (id: string, name: string) => ({
+    id,
+    name,
+    description: "Lunch",
+    confidence: 0.84,
+    insights: [],
+  });
+  const ramen = restaurant("4", "Harbor Ramen");
+  const tacos = restaurant("9", "Sunset Tacos");
+  const results = (...recommendations: (typeof ramen)[]) => ({
+    ok: true,
+    json: async () => ({ success: true, data: { recommendations } }),
+  });
+
+  it.each([
+    ["failed", { ok: false }],
+    ["changed", results(tacos)],
+  ] as const)(
+    "does not revive a removed choice after a %s refresh",
+    async (_, response) => {
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn()
+          .mockResolvedValueOnce(results(ramen))
+          .mockResolvedValueOnce(response)
+          .mockResolvedValueOnce(results(ramen)),
+      );
+      render(<AIRecommendationsPage />);
+      await screen.findByRole("heading", { name: ramen.name });
+      fireEvent.click(screen.getByRole("button", { name: /^Pick/ }));
+      expect(screen.getByText(/Your pick/)).toBeTruthy();
+      const refresh = screen.getByRole("button", { name: "Refresh" });
+      fireEvent.click(refresh);
+      await waitFor(() => expect(screen.queryByText(/Your pick/)).toBeNull());
+      fireEvent.click(refresh);
+      await screen.findByRole("heading", { name: ramen.name });
+      expect(screen.queryByText(/Your pick/)).toBeNull();
+    },
+  );
+
+  it("keeps a pick across reordering and returns focus to it on Clear", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(results(ramen, tacos))
+        .mockResolvedValueOnce(results(tacos, ramen)),
+    );
+    render(<AIRecommendationsPage />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Pick Sunset Tacos" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    const pick = await screen.findByRole("button", {
+      name: "Pick Sunset Tacos",
+    });
+    expect(pick.getAttribute("aria-current")).toBe("true");
+    const clear = screen.getByRole("button", { name: "Clear" });
+    clear.focus();
+    fireEvent.click(clear);
+    expect(document.activeElement).toBe(pick);
+    expect(screen.queryByText(/Your pick/)).toBeNull();
   });
 });

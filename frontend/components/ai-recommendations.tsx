@@ -1,5 +1,6 @@
 "use client";
 
+import type { Ref } from "react";
 import { Sparkles, ThumbsUp, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -14,6 +15,8 @@ interface AIRecommendation {
 
 interface AIRecommendationsProps {
   recommendations: AIRecommendation[];
+  pickedId: number | null;
+  pickedButton: Ref<HTMLButtonElement>;
   onAcceptRecommendation: (restaurantId: number) => void;
   onRequestNew: () => void;
   isLoading?: boolean;
@@ -21,6 +24,8 @@ interface AIRecommendationsProps {
 
 export default function AIRecommendations({
   recommendations,
+  pickedId,
+  pickedButton,
   onAcceptRecommendation,
   onRequestNew,
   isLoading = false,
@@ -94,6 +99,9 @@ export default function AIRecommendations({
                 </div>
                 <Button
                   size="sm"
+                  aria-label={`Pick ${rec.name}`}
+                  aria-current={pickedId === rec.restaurantId ? "true" : undefined}
+                  ref={pickedId === rec.restaurantId ? pickedButton : undefined}
                   onClick={() => onAcceptRecommendation(rec.restaurantId)}
                   className="bg-primary hover:bg-primary/90 text-white rounded-lg"
                 >
