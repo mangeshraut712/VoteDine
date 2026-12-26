@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { InvitationLink } from "@/components/invitation-link";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -39,6 +39,8 @@ const localeNames: Record<Locale, string> = {
 };
 
 export default function Header() {
+  const header = useRef<HTMLElement>(null);
+  const menuToggle = useRef<HTMLButtonElement>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -62,6 +64,38 @@ export default function Header() {
     setSearchOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const dismissOnDesktop = () => {
+      if (desktop.matches) setMobileMenuOpen(false);
+    };
+    // WebKit can leave focus on the document after a pointer selects a language.
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
+      event.preventDefault();
+      setMobileMenuOpen(false);
+      menuToggle.current?.focus({ preventScroll: true });
+    };
+    const dismissOutside = (event: Event) => {
+      if (event.target instanceof Node && !header.current?.contains(event.target)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    dismissOnDesktop();
+    desktop.addEventListener("change", dismissOnDesktop);
+    document.addEventListener("keydown", escape);
+    document.addEventListener("focusin", dismissOutside);
+    document.addEventListener("pointerdown", dismissOutside);
+    return () => {
+      desktop.removeEventListener("change", dismissOnDesktop);
+      document.removeEventListener("keydown", escape);
+      document.removeEventListener("focusin", dismissOutside);
+      document.removeEventListener("pointerdown", dismissOutside);
+    };
+  }, [mobileMenuOpen]);
+
   const isActive = (href: string) => pathname === href;
 
   const submitSearch = (event: React.FormEvent) => {
@@ -75,6 +109,7 @@ export default function Header() {
 
   return (
     <header
+      ref={header}
       className={`sticky top-0 z-50 w-full transition-all duration-300 ${scrolled
           ? "bg-white/95 backdrop-blur-md shadow-md"
           : "bg-white border-b border-gray-100"
@@ -229,7 +264,11 @@ export default function Header() {
           {/* Mobile Menu Button */}
           <button
             type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            ref={menuToggle}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              setMobileMenuOpen(!mobileMenuOpen);
+            }}
             className="lg:hidden p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-colors"
             aria-label="Toggle menu"
             aria-expanded={mobileMenuOpen}
@@ -246,7 +285,7 @@ export default function Header() {
 
       {/* Mobile Menu */}
       {mobileMenuOpen && (
-        <div id="mobile-navigation" className="lg:hidden border-t border-gray-100 bg-white animate-slide-up">
+        <div id="mobile-navigation" className="max-h-[calc(100dvh-4rem)] overflow-y-auto md:max-h-[calc(100dvh-5rem)] lg:hidden border-t border-gray-100 bg-white animate-slide-up">
           <div className="container mx-auto px-4 py-4">
             <form onSubmit={submitSearch} className="mb-4" role="search">
               <div className="relative">

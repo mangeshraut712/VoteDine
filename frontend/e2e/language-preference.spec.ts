@@ -25,5 +25,5 @@ test("language settings update and persist the app language", async ({ page, bas
   await page.getByRole("button", { name: /Français.*French/ }).press("Enter");
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await page.goto("/");
-  await expect(page.getByText("Nouveau : IA + voix", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /On mange où \?/ })).toBeVisible();
 });
