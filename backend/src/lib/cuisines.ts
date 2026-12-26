@@ -12,7 +12,8 @@ export function topCuisineByVotes(
   let best = "Mixed";
   let bestVotes = 0;
   for (const [cuisine, votes] of totals) {
-    if (votes > bestVotes) {
+    // Break equal positive totals consistently, independent of database row order.
+    if (votes > bestVotes || (votes === bestVotes && cuisine < best)) {
       best = cuisine;
       bestVotes = votes;
     }
