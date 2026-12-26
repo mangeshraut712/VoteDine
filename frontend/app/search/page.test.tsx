@@ -80,3 +80,44 @@ describe("search results after a failed request", () => {
     await showTacosThenSearchPizza();
   });
 });
+
+describe("optional restaurant details", () => {
+  beforeEach(() => {
+    search.query = "rice";
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  async function showResult(details: {
+    price?: string | null;
+    rating?: number | null;
+  }) {
+    const data = [{ id: "1", name: "Test Kitchen", ...details }];
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ data })));
+    render(<SearchPage />);
+    await screen.findByRole("heading", { name: "Test Kitchen" });
+  }
+
+  it.each([{}, { price: null, rating: null }, { price: "  " }])(
+    "does not invent a price or display an empty star for %o",
+    async (details) => {
+      await showResult(details);
+      expect(screen.queryByText("$$")).toBeNull();
+      expect(screen.getByText("Price unavailable")).toBeTruthy();
+      expect(screen.getByText("Rating unavailable")).toBeTruthy();
+    },
+  );
+
+  it.each([0, 4.5])(
+    "preserves a supplied rating of %s and the actual price",
+    async (rating) => {
+      await showResult({ price: "$$$", rating });
+      expect(screen.getByText("$$$")).toBeTruthy();
+      expect(screen.getByText(String(rating))).toBeTruthy();
+      expect(screen.queryByText(/^(Price|Rating) unavailable$/)).toBeNull();
+    },
+  );
+});
