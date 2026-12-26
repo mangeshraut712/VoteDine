@@ -115,7 +115,7 @@ export async function voteRoutes(
         by: ["restaurantId"],
         where,
         _sum: { voteCount: true },
-        orderBy: { _sum: { voteCount: "desc" } },
+        orderBy: [{ _sum: { voteCount: "desc" } }, { restaurantId: "asc" }],
         take: limit,
       });
 

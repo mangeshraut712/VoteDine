@@ -239,9 +239,13 @@ The API is mounted under `/api` and documented in Swagger at `/docs`. Key routes
 - `POST /api/rooms`
 - `GET /api/restaurants/search`
 - `POST /api/votes`
+- `GET /api/votes/leaderboard`
 - `GET /api/analytics/overview`
+- `GET /api/analytics/cuisines`
 - `GET /api/recommendations`
 - `GET /api/calendar/events`
+
+The leaderboard and analytics overview rank restaurants by total votes, with lower restaurant IDs first for ties. The cuisine list ranks by restaurant count, then by cuisine name in ascending database order. Both tie rules apply before the result limit.
 
 Socket.io events are handled in `backend/src/socket/handlers.ts`.
 
