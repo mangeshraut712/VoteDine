@@ -13,13 +13,13 @@ interface Restaurant {
   id: string;
   name: string;
   image_url: string;
-  rating: number;
+  rating?: number | null;
   location: {
     address1: string;
     city: string;
   };
   categories: Array<{ title: string }>;
-  price: string;
+  price?: string | null;
 }
 
 function SearchResults() {
@@ -120,8 +120,15 @@ function SearchResults() {
                 )}
                 <div className="absolute top-2 right-2 z-10">
                   <Badge className="bg-white/90 text-gray-900">
-                    {restaurant.rating}{" "}
-                    <Star className="inline w-3 h-3 fill-yellow-400 text-yellow-400 ml-1" />
+                    {restaurant.rating == null ? (
+                      "Rating unavailable"
+                    ) : (
+                      <>
+                        <span className="sr-only">Rating: </span>
+                        {restaurant.rating}
+                        <Star aria-hidden="true" className="inline w-3 h-3 fill-yellow-400 text-yellow-400 ml-1" />
+                      </>
+                    )}
                   </Badge>
                 </div>
               </div>
@@ -138,7 +145,7 @@ function SearchResults() {
                     {restaurant.categories?.[0]?.title}
                   </span>
                   <span className="text-gray-400">
-                    {restaurant.price || "$$"}
+                    {restaurant.price?.trim() || "Price unavailable"}
                   </span>
                 </div>
               </CardContent>
