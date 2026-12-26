@@ -87,6 +87,14 @@ export default function RoomClient({ id }: { id: string }) {
     let pending: Update[] | undefined;
     let loaded = false;
     let closed = false;
+    let refreshQueued = false;
+
+    // A rejected join may race a successful room read. Keep that result as
+    // a fallback and coalesce notifications into one subsequent refresh.
+    const refreshResults = () => {
+      if (pending) refreshQueued = true;
+      else void loadRoom();
+    };
     setPeers([]);
     setIsConnected(false);
     setRoomState(null);
@@ -106,7 +114,12 @@ export default function RoomClient({ id }: { id: string }) {
 
     const guestName = "Guest-" + Math.floor(Math.random() * 1000);
     newSocket.on("connect", () => {
-      if (closed) return;
+      if (closed) {
+        // A final write may have completed while disconnected. Read it
+        // without attempting to join a room that no longer accepts members.
+        refreshResults();
+        return;
+      }
       setIsConnected(true);
       newSocket.emit("join-room", {
         roomId: id,
@@ -162,10 +175,8 @@ export default function RoomClient({ id }: { id: string }) {
     });
 
     newSocket.on("error", (err) => {
+      if (err.message === "Room not found") refreshResults();
       if (closed) return;
-      // The rejected join can arrive after an in-flight read saw an active room.
-      // Supersede that read so it cannot restore voting controls.
-      if (err.message === "Room not found") void loadRoom();
       setSocketError({ roomId: id, message: err.message || "An error occurred" });
     });
 
@@ -176,7 +187,6 @@ export default function RoomClient({ id }: { id: string }) {
     setSocket(newSocket);
 
     const loadRoom = async () => {
-      if (closed) return;
       request?.abort();
       request = new AbortController();
       const { signal } = request;
@@ -192,7 +202,7 @@ export default function RoomClient({ id }: { id: string }) {
           return;
         }
         const snapshot: RoomState = {
-          closed: data.data.isActive === false,
+          closed: closed || data.data.isActive === false,
           name: data.data.name,
           code: data.data.code,
           users:
@@ -239,7 +249,13 @@ export default function RoomClient({ id }: { id: string }) {
         if (loaded) setStaleRoom(id);
         else setError("Failed to load room");
       } finally {
-        if (pending === updates) pending = undefined;
+        if (pending === updates) {
+          pending = undefined;
+          if (refreshQueued && !signal.aborted) {
+            refreshQueued = false;
+            void loadRoom();
+          }
+        }
       }
     };
 
@@ -247,7 +263,7 @@ export default function RoomClient({ id }: { id: string }) {
     // after the server confirms membership on each connection.
     reloadRoom.current = loadRoom;
     void loadRoom();
-    newSocket.on("room-joined", loadRoom);
+    newSocket.on("room-joined", () => closed ? refreshResults() : loadRoom());
 
     return () => {
       reloadRoom.current = null;
