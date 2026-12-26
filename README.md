@@ -90,7 +90,7 @@ Group restaurant decisions with real-time voting, live updates, and restaurant d
 - **Instant Room Creation**: Generate unique room codes in seconds
 - **Guest Support**: Join without registration
 - **Room Preferences**: Set cuisine, price range, and location filters
-- **Persistent Sessions**: Keep rooms active until closed. After the room reports that voting has closed, participants can still read the final totals without voting or adding restaurants.
+- **Persistent Sessions**: Keep rooms active until closed. After the room reports that voting has closed, participants can still read the final totals without voting or adding restaurants. The results still reflect updates from votes and additions already in flight.
 
 ### Restaurant Discovery
 - **Yelp Integration**: Access millions of restaurants with real data

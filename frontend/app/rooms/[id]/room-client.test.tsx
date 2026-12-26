@@ -108,6 +108,56 @@ describe("room socket errors", () => {
     expect(screen.queryByLabelText("Add restaurant")).toBeNull();
   });
 
+  it.each(["initial load", "refresh"])("rechecks a rejected join during %s", async (phase) => {
+    if (phase === "refresh") {
+      render(<RoomClient id="room-1" />);
+      await screen.findByText("Sunset Tacos");
+    }
+    let finish!: (value: Response) => void;
+    vi.mocked(fetch)
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        success: true, data: { ...roomPayload.data, isActive: false },
+      })));
+    if (phase === "initial load") render(<RoomClient id="room-1" />);
+    else act(() => socketHarness.emit("room-joined", {}));
+
+    await act(async () => {
+      socketHarness.emit("error", { message: "Room not found" });
+      finish(new Response(JSON.stringify(roomPayload)));
+    });
+    expect(screen.getByText("Voting closed")).toBeTruthy();
+    expect(screen.queryByLabelText("Upvote Sunset Tacos")).toBeNull();
+    expect(screen.queryByText("Room not found")).toBeNull();
+  });
+
+  it("replays buffered totals and keeps late writes visible without reopening voting", async () => {
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Sunset Tacos");
+    let finish!: (value: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    await act(async () => {
+      socketHarness.emit("room-joined", {});
+      socketHarness.emit("vote-updated", { restaurantId: 1, votes: 9 });
+      socketHarness.emit("restaurant-added", { restaurant: { id: 2, name: "Pasta" } });
+      finish(new Response(JSON.stringify({
+        success: true, data: { ...roomPayload.data, isActive: false },
+      })));
+    });
+    expect(screen.getByText("9")).toBeTruthy();
+    expect(screen.getByText("Pasta")).toBeTruthy();
+    act(() => {
+      socketHarness.emit("vote-updated", { restaurantId: 2, votes: 11 });
+      socketHarness.emit("restaurant-added", { restaurant: { id: 3, name: "Noodles" } });
+      socketHarness.emit("user-joined", { guestName: "Late", socketId: "new" });
+    });
+    expect(screen.getByText("11")).toBeTruthy();
+    expect(screen.getByText("Noodles")).toBeTruthy();
+    expect(screen.queryByText("Late")).toBeNull();
+    expect(screen.getByText("Voting closed")).toBeTruthy();
+    expect(screen.queryByLabelText("Upvote Pasta")).toBeNull();
+  });
+
   it("renders a local QR invitation under the configured site path", async () => {
     vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/VoteDine");
     vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({

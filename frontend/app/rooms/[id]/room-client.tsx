@@ -86,6 +86,7 @@ export default function RoomClient({ id }: { id: string }) {
     let request: AbortController | undefined;
     let pending: Update[] | undefined;
     let loaded = false;
+    let closed = false;
     setPeers([]);
     setIsConnected(false);
     setRoomState(null);
@@ -105,6 +106,7 @@ export default function RoomClient({ id }: { id: string }) {
 
     const guestName = "Guest-" + Math.floor(Math.random() * 1000);
     newSocket.on("connect", () => {
+      if (closed) return;
       setIsConnected(true);
       newSocket.emit("join-room", {
         roomId: id,
@@ -160,8 +162,10 @@ export default function RoomClient({ id }: { id: string }) {
     });
 
     newSocket.on("error", (err) => {
-      // The socket rejects both missing and closed rooms. Confirm via the room API.
-      if (loaded && !pending && err.message === "Room not found") void loadRoom();
+      if (closed) return;
+      // The rejected join can arrive after an in-flight read saw an active room.
+      // Supersede that read so it cannot restore voting controls.
+      if (err.message === "Room not found") void loadRoom();
       setSocketError({ roomId: id, message: err.message || "An error occurred" });
     });
 
@@ -172,6 +176,7 @@ export default function RoomClient({ id }: { id: string }) {
     setSocket(newSocket);
 
     const loadRoom = async () => {
+      if (closed) return;
       request?.abort();
       request = new AbortController();
       const { signal } = request;
@@ -218,16 +223,14 @@ export default function RoomClient({ id }: { id: string }) {
             ) || [],
         };
         if (snapshot.closed) {
-          // The final server totals supersede any buffered live updates.
-          newSocket.removeAllListeners();
-          newSocket.disconnect();
+          // Writes accepted before closure can still arrive after this read.
+          // Keep result listeners until cleanup, but stop tracking live presence.
+          closed = true;
           setIsConnected(false);
           setPeers([]);
           dismissSocketError();
-          setRoomState(snapshot);
-        } else {
-          setRoomState(updates.reduce((room, update) => update(room), snapshot));
         }
+        setRoomState(updates.reduce((room, update) => update(room), snapshot));
         loaded = true;
         setError(null);
         setStaleRoom(null);
@@ -350,7 +353,7 @@ export default function RoomClient({ id }: { id: string }) {
   // The database has per-room unique keys for accounts and guest names.
   // Two socket-only guests may still happen to share a display name.
   const savedGuests = new Set(participants.map((user) => user.guestName));
-  for (const peer of peers) {
+  for (const peer of closed ? [] : peers) {
     if (peer.userId !== undefined) {
       if (accounts.has(peer.userId)) continue;
       accounts.add(peer.userId);
