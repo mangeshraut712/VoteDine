@@ -1,33 +1,55 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Calendar, Clock, MapPin, Plus } from "lucide-react";
+import { Calendar, Clock, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import Link from "next/link";
 import { readAuthToken, sessionTokenStorage } from "@/lib/auth-client";
 import { isDemoMode } from "@/lib/demo";
 import { fetchUpcomingEvents, type UpcomingEvent } from "@/lib/calendar-client";
+
+const PAGE_SIZE = 10;
 
 export default function CalendarCard() {
   const [events, setEvents] = useState<UpcomingEvent[]>([]);
   const [isLoading, setIsLoading] = useState(!isDemoMode);
   const [loadError, setLoadError] = useState(false);
 
+  const [hasMore, setHasMore] = useState(false);
+  const [page, setPage] = useState({ offset: 0 });
+
   useEffect(() => {
     if (isDemoMode) return;
+    let active = true;
     const fetchEvents = async () => {
       try {
-        setEvents(await fetchUpcomingEvents(readAuthToken(sessionTokenStorage())));
-      } catch (error) {
-        setLoadError(true);
-        console.error("Failed to fetch calendar events:", error);
+        // Request one extra event to detect a full final page.
+        const rows = await fetchUpcomingEvents(readAuthToken(sessionTokenStorage()), fetch, {
+          offset: page.offset,
+          limit: PAGE_SIZE + 1,
+        });
+        if (!active) return;
+        setEvents((previous) => {
+          const byId = new Map(previous.map((event) => [event.id, event]));
+          for (const event of rows.slice(0, PAGE_SIZE)) byId.set(event.id, event);
+          return Array.from(byId.values());
+        });
+        setHasMore(rows.length > PAGE_SIZE);
+      } catch {
+        if (active) setLoadError(true);
       } finally {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     };
 
-    fetchEvents();
-  }, []);
+    void fetchEvents();
+    return () => { active = false; };
+  }, [page]);
+
+  const loadPage = () => {
+    setIsLoading(true);
+    setLoadError(false);
+    setPage({ offset: loadError ? page.offset : page.offset + PAGE_SIZE });
+  };
 
   const formatEventDate = (dateStr: string) => {
     const date = new Date(dateStr);
@@ -62,12 +84,6 @@ export default function CalendarCard() {
             <p className="text-sm text-gray-500">Upcoming dining events</p>
           </div>
         </div>
-        <Link href="/calendar">
-          <Button variant="outline" size="sm" className="rounded-lg">
-            <Plus className="w-4 h-4 mr-1" />
-            Add
-          </Button>
-        </Link>
       </div>
 
       {/* Events List */}
@@ -76,24 +92,20 @@ export default function CalendarCard() {
           <div className="text-center py-6 text-gray-500 text-sm">
             Calendar events are unavailable in the static demo.
           </div>
-        ) : isLoading ? (
+        ) : isLoading && !events.length ? (
           <div className="space-y-3 animate-pulse">
             {[1, 2].map((i) => (
               <div key={i} className="h-20 bg-gray-50 rounded-xl" />
             ))}
           </div>
-        ) : loadError ? (
-          <div role="alert" className="text-center py-6 text-gray-700 text-sm">
-            Could not load calendar events. Try again later.
-          </div>
         ) : events.length > 0 ? (
-          events.slice(0, 3).map((event) => (
+          events.map((event) => (
             <div
               key={event.id}
-              className="p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors cursor-pointer"
+              className="p-4 bg-gray-50 rounded-xl break-words"
             >
               <h4 className="font-medium text-gray-900 mb-2">{event.title}</h4>
-              <div className="flex items-center gap-4 text-sm text-gray-500">
+              <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500">
                 <div className="flex items-center gap-1">
                   <Clock className="w-4 h-4" />
                   <span>{formatEventDate(event.startTime)}, {formatEventTime(event.startTime)}</span>
@@ -107,19 +119,26 @@ export default function CalendarCard() {
               </div>
             </div>
           ))
-        ) : (
+        ) : loadError ? null : (
           <div className="text-center py-6 text-gray-500 text-sm">
             No upcoming events found
           </div>
         )}
       </div>
 
-      {/* View All Link */}
-      <Link href="/calendar" className="block mt-4">
-        <Button variant="ghost" className="w-full text-blue-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg">
-          View All Events
+      {loadError && (
+        <p role="alert" className="mt-4 text-center text-sm text-gray-700">
+          Could not load calendar events. Try again later.
+        </p>
+      )}
+      <p role="status" className="sr-only">
+        {isLoading ? "Loading events" : events.length ? `${events.length} events shown` : ""}
+      </p>
+      {(hasMore || loadError) && (
+        <Button variant="ghost" className="mt-4 w-full" disabled={isLoading} onClick={loadPage}>
+          {isLoading ? "Loading events…" : loadError ? "Retry" : "Show more events"}
         </Button>
-      </Link>
+      )}
     </div>
   );
 }
