@@ -6,6 +6,7 @@ export interface UpcomingEvent {
   startTime: string;
   endTime: string;
   location: string;
+  status?: "scheduled" | "in_progress" | "completed" | "cancelled";
 }
 
 /** GET /api/calendar/events requires a Bearer token; send the session token when there is one. */

@@ -9,6 +9,20 @@ import { fetchUpcomingEvents, type UpcomingEvent } from "@/lib/calendar-client";
 
 const PAGE_SIZE = 10;
 
+function EventStatus({ status }: { status: UpcomingEvent["status"] }) {
+  const badge = "inline-block rounded-full px-2 py-0.5 text-xs font-semibold";
+  switch (status) {
+    case "cancelled":
+      return <span className={`${badge} bg-red-100 text-red-800`}>Cancelled</span>;
+    case "completed":
+      return <span className={`${badge} bg-gray-200 text-gray-800`}>Completed</span>;
+    case "in_progress":
+      return <span className={`${badge} bg-blue-100 text-blue-800`}>In progress</span>;
+    default:
+      return null;
+  }
+}
+
 export default function CalendarCard() {
   const [events, setEvents] = useState<UpcomingEvent[]>([]);
   const [isLoading, setIsLoading] = useState(!isDemoMode);
@@ -104,7 +118,10 @@ export default function CalendarCard() {
               key={event.id}
               className="p-4 bg-gray-50 rounded-xl break-words"
             >
-              <h4 className="font-medium text-gray-900 mb-2">{event.title}</h4>
+              <h4 className="mb-2 flex flex-wrap items-center gap-2 font-medium text-gray-900">
+                <span className="min-w-0">{event.title}</span>{" "}
+                <EventStatus status={event.status} />
+              </h4>
               <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500">
                 <div className="flex items-center gap-1">
                   <Clock className="w-4 h-4" />

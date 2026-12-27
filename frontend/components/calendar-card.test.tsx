@@ -50,3 +50,28 @@ it("stops at an exact page boundary without a link back to the calendar", async 
   expect(screen.queryByRole("link")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
 });
+
+it("distinguishes cancelled, completed and ongoing dinners without guessing missing statuses", async () => {
+  const rows = ["cancelled", "completed", "in_progress", "scheduled", undefined].map(
+    (status, index) => ({ ...events[index], status }),
+  );
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ events: rows })));
+  render(<CalendarCard />);
+
+  await screen.findByText("Meal 5");
+  for (const name of ["Meal 1 Cancelled", "Meal 2 Completed", "Meal 3 In progress", "Meal 4", "Meal 5"]) {
+    expect(screen.getByRole("heading", { level: 4, name })).toBeTruthy();
+  }
+});
+
+it("updates a dinner's status when the next page repeats its id", async () => {
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({ events: events.slice(0, 11) }))
+    .mockResolvedValueOnce(Response.json({ events: [{ ...events[9], status: "cancelled" }, events[10]] }));
+  vi.stubGlobal("fetch", request);
+  render(<CalendarCard />);
+  fireEvent.click(await screen.findByRole("button", { name: "Show more events" }));
+  await screen.findByText("Meal 11");
+  expect(screen.getByRole("heading", { name: "Meal 10 Cancelled" })).toBeTruthy();
+  expect(screen.getAllByRole("heading", { level: 4 })).toHaveLength(11);
+});

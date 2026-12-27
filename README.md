@@ -108,6 +108,7 @@ Group restaurant decisions with real-time voting, live updates, and restaurant d
 - **Live Transcripts**: See recognized commands in real time
 
 ### Calendar Integration
+- The calendar shows cancelled, completed and in-progress dinners with a status label beside the title.
 - **One-Click Add**: Export winning restaurants to Google, Apple, or Outlook calendars
 - **Event Templates**: Auto-fill time, location, and attendee notes
 
