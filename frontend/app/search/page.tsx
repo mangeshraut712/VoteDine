@@ -144,7 +144,7 @@ function SearchResults() {
                   </Badge>
                 </div>
               </div>
-              <CardContent className="p-4">
+              <CardContent className="p-4 [overflow-wrap:anywhere]">
                 <h3 className="text-lg font-bold mb-1">{restaurant.name}</h3>
                 <div className="flex items-center text-sm text-gray-500 mb-2">
                   <MapPin className="w-4 h-4 mr-1" />
