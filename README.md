@@ -239,7 +239,7 @@ The API is mounted under `/api` and documented in Swagger at `/docs`. Key routes
 - `POST /api/users/login`
 - `GET /api/rooms/:code`
 - `POST /api/rooms`
-- `GET /api/restaurants/search`
+- `GET /api/restaurants/search` accepts up to 100 Unicode code points in `term` after trimming surrounding whitespace. Longer searches remain editable on the search page.
 - `POST /api/votes`
 - `GET /api/votes/leaderboard`
 - `GET /api/analytics/overview`

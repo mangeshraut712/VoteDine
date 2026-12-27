@@ -9,14 +9,18 @@ import Image from "next/image";
 import { demoRestaurants, isDemoMode } from "@/lib/demo";
 import { createLatestRequest } from "@/lib/latest-request";
 
+// The search API counts Unicode code points after trimming. HTML maxLength
+// counts UTF-16 code units, which would truncate some valid queries.
+const TERM_LIMIT = 100;
+
 interface Restaurant {
   id: string;
   name: string;
   image_url: string;
   rating?: number | null;
   location: {
-    address1: string;
-    city: string;
+    address1?: string;
+    city?: string;
   };
   categories: Array<{ title: string }>;
   price?: string | null;
@@ -25,6 +29,7 @@ interface Restaurant {
 function SearchResults() {
   const searchParams = useSearchParams();
   const query = searchParams.get("q")?.trim();
+  const tooLong = Array.from(query ?? "").length > TERM_LIMIT;
   const [results, setResults] = useState<Restaurant[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -33,7 +38,7 @@ function SearchResults() {
   useEffect(() => {
     const request = latestSearch.current.begin();
     setLoadError(false);
-    if (!query) {
+    if (!query || tooLong) {
       setResults([]);
       setIsLoading(false);
       return;
@@ -75,7 +80,7 @@ function SearchResults() {
       }
     };
     void search();
-  }, [query]);
+  }, [query, tooLong]);
 
   return (
     <div className="container mx-auto px-4 py-16">
@@ -87,12 +92,19 @@ function SearchResults() {
         <label htmlFor="restaurant-term">Restaurant or cuisine</label>
         <div>
           <input key={query} id="restaurant-term" name="q" type="search"
-            defaultValue={query ?? ""} placeholder="Try tacos or Mexican" required maxLength={120} />
+            defaultValue={query ?? ""} placeholder="Try tacos or Mexican" required aria-describedby="term-limit" />
           <button type="submit">Search</button>
         </div>
+        <p id="term-limit" className="mt-2 text-sm text-gray-600">
+          Up to {TERM_LIMIT} characters, excluding leading and trailing spaces.
+        </p>
       </form>
 
-      {isLoading ? (
+      {tooLong ? (
+        <p role="alert" className="text-center py-12 text-gray-700">
+          Shorten your search to {TERM_LIMIT} characters or fewer and try again.
+        </p>
+      ) : isLoading ? (
         <div className="text-center py-12">Searching...</div>
       ) : loadError ? (
         <div role="alert" className="text-center py-12 text-gray-700">

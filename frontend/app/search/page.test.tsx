@@ -121,3 +121,48 @@ describe("optional restaurant details", () => {
     },
   );
 });
+
+describe("restaurant search term limit", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it.each(["a", "🍜"])("keeps an oversized %s query editable without sending it", async (unit) => {
+    search.query = unit.repeat(101);
+    const fetch = vi.fn().mockResolvedValue(Response.json({ data: [] }));
+    vi.stubGlobal("fetch", fetch);
+    const view = render(<SearchPage />);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("100 characters");
+    const input = screen.getByRole("searchbox", { name: "Restaurant or cuisine" });
+    expect((input as HTMLInputElement).value).toBe(search.query);
+    expect(input.hasAttribute("maxlength")).toBe(false);
+
+    search.query = " " + unit.repeat(100) + " ";
+    view.rerender(<SearchPage />);
+    await screen.findByText(/No restaurants found/);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining("term=" + encodeURIComponent(unit.repeat(100)) + "&"),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("retires a pending request when the next query is too long", async () => {
+    search.query = "tacos";
+    const fetch = vi.fn().mockReturnValue(new Promise(() => {}));
+    vi.stubGlobal("fetch", fetch);
+    const view = render(<SearchPage />);
+    search.query = "a".repeat(101);
+    view.rerender(<SearchPage />);
+    expect(fetch).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ signal: expect.objectContaining({ aborted: true }) }),
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Searching...")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("100 characters");
+  });
+});
