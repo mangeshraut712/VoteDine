@@ -35,9 +35,10 @@ function RoomForm({ invite }: { invite: string }) {
     setError(null);
   };
 
-  const handleCreateRoom = async (e: React.FormEvent) => {
+  const handleCreateRoom = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!roomName.trim()) return;
+    const form = e.currentTarget;
+    if (isLoading || !roomName.trim()) return;
 
     setIsLoading(true);
     setError(null);
@@ -58,6 +59,7 @@ function RoomForm({ invite }: { invite: string }) {
       });
       const data = await response.json().catch(() => null);
 
+      if (!form.isConnected) return;
       if (response.ok && data?.success && data.data?.code) {
         router.push(`/rooms/${data.data.code}`);
         return;
@@ -70,10 +72,11 @@ function RoomForm({ invite }: { invite: string }) {
     }
   };
 
-  const handleJoinRoom = async (e: React.FormEvent) => {
+  const handleJoinRoom = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const form = e.currentTarget;
     const code = joinCode.trim().toUpperCase();
-    if (!code) return;
+    if (isLoading || !code) return;
     if (isDemoMode) {
       router.push(`/rooms/${DEMO_ROOM_ID}`);
       return;
@@ -88,6 +91,8 @@ function RoomForm({ invite }: { invite: string }) {
         setError(data?.message || "Room not found");
         return;
       }
+      // A different invitation can replace this form during the lookup.
+      if (!form.isConnected) return;
       // Signed-out visitors can view the room; only signed-in users become members.
       if (token) {
         const join = await fetch(`/api/rooms/${encodeURIComponent(code)}/join`, {
@@ -104,7 +109,7 @@ function RoomForm({ invite }: { invite: string }) {
           return;
         }
       }
-      router.push(`/rooms/${code}`);
+      if (form.isConnected) router.push(`/rooms/${code}`);
     } catch {
       setError("Could not join the room");
     } finally {
@@ -129,6 +134,7 @@ function RoomForm({ invite }: { invite: string }) {
           <div className="flex bg-gray-100 rounded-xl p-1 mb-6">
             <button
               type="button"
+              disabled={isLoading}
               onClick={() => selectTab("create")}
               className={`flex-1 py-2.5 text-sm font-medium rounded-lg transition-colors ${activeTab === "create"
                   ? "bg-white text-gray-900 shadow-sm"
@@ -139,6 +145,7 @@ function RoomForm({ invite }: { invite: string }) {
             </button>
             <button
               type="button"
+              disabled={isLoading}
               onClick={() => selectTab("join")}
               className={`flex-1 py-2.5 text-sm font-medium rounded-lg transition-colors ${activeTab === "join"
                   ? "bg-white text-gray-900 shadow-sm"
@@ -162,6 +169,7 @@ function RoomForm({ invite }: { invite: string }) {
                   value={roomName}
                   onChange={(e) => setRoomName(e.target.value)}
                   className="h-12 rounded-xl border-gray-200 focus:border-orange-500 focus:ring-orange-500/20"
+                  readOnly={isLoading}
                   required
                 />
               </div>
@@ -196,6 +204,7 @@ function RoomForm({ invite }: { invite: string }) {
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                   maxLength={8}
                   className="h-12 rounded-xl border-gray-200 focus:border-orange-500 focus:ring-orange-500/20 font-mono text-center text-lg tracking-wider"
+                  readOnly={isLoading}
                   required
                 />
               </div>
@@ -205,7 +214,7 @@ function RoomForm({ invite }: { invite: string }) {
                 className="w-full h-12 bg-orange-500 hover:bg-orange-600 text-white font-medium rounded-xl"
               >
                 <ArrowRight className="w-5 h-5 mr-2" />
-                Join Room
+                {isLoading ? "Joining..." : "Join Room"}
               </Button>
             </form>
           )}

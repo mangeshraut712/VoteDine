@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import RoomsPage from "./page";
 
@@ -14,6 +14,7 @@ describe("room create and join errors", () => {
   afterEach(() => {
     cleanup();
     push.mockClear();
+    sessionStorage.removeItem("votedine.token");
     window.history.replaceState(null, "", "/");
     vi.unstubAllGlobals();
   });
@@ -36,10 +37,69 @@ describe("room create and join errors", () => {
     expect(fetch).toHaveBeenCalledWith("/api/rooms/ABC12345");
   });
 
+  it.each(["create", "lookup", "membership"])("ignores a late %s when a new invitation replaces the form", async (stage) => {
+    let finish!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => { finish = resolve; });
+    const success = () => new Response(JSON.stringify({ success: true, data: { code: "ABC12345" } }));
+    const request = vi.fn().mockResolvedValue(success());
+    if (stage === "membership") request.mockResolvedValueOnce(success());
+    request.mockReturnValueOnce(pending);
+    vi.stubGlobal("fetch", request);
+    if (stage !== "create") {
+      window.history.replaceState(null, "", "/rooms/?code=ABC12345");
+      sessionStorage.setItem("votedine.token", "test-only");
+    }
+    const { rerender } = render(<RoomsPage />);
+    const input = screen.getByLabelText(stage === "create" ? "Room Name" : "Room Code");
+    if (stage === "create") fireEvent.change(input, { target: { value: "Friday" } });
+    fireEvent.submit(input.closest("form")!);
+    const expected = stage === "membership" ? 2 : 1;
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(expected));
+
+    window.history.replaceState(null, "", "/rooms/?code=NEW12345");
+    rerender(<RoomsPage />);
+    await act(async () => { finish(success()); });
+    expect(screen.getByDisplayValue("NEW12345")).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(expected);
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("ignores malformed invitation codes", () => {
     window.history.replaceState(null, "", "/rooms/?code=bad");
     render(<RoomsPage />);
     expect(screen.getByLabelText("Room Name")).toBeTruthy();
+  });
+
+  it.each([
+    ["Room Name", "Friday", "Join Room"],
+    ["Room Code", "ABC12345", "Create Room"],
+  ])("keeps the pending %s request with its form and allows a retry", async (label, value, otherTab) => {
+    let finish!: (response: Response) => void;
+    vi.stubGlobal("fetch", vi.fn()
+      .mockReturnValueOnce(new Promise<Response>((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, data: { code: "ABC12345" } }))));
+    render(<RoomsPage />);
+    if (label === "Room Code") fireEvent.click(screen.getByRole("button", { name: "Join Room" }));
+    const input = screen.getByLabelText<HTMLInputElement>(label);
+    fireEvent.change(input, { target: { value } });
+    const form = input.closest("form")!;
+    fireEvent.submit(form);
+    const switchTab = screen.getByRole<HTMLButtonElement>("button", { name: otherTab });
+    fireEvent.click(switchTab);
+    expect(screen.queryByLabelText(label)).toBe(input);
+    expect(input.readOnly).toBe(true);
+    expect(switchTab.disabled).toBe(true);
+    fireEvent.submit(form);
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    finish(new Response(JSON.stringify({ message: "Please retry" }), { status: 503 }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Please retry");
+    expect(input.value).toBe(value);
+    expect(input.readOnly).toBe(false);
+    expect(switchTab.disabled).toBe(false);
+    fireEvent.submit(form);
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/rooms/ABC12345"));
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("clears a create failure when switching to the join tab", async () => {
