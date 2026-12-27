@@ -40,6 +40,7 @@ const localeNames: Record<Locale, string> = {
 
 export default function Header() {
   const header = useRef<HTMLElement>(null);
+  const menuPanel = useRef<HTMLDivElement>(null);
   const menuToggle = useRef<HTMLButtonElement>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -63,6 +64,21 @@ export default function Header() {
     setMobileMenuOpen(false);
     setSearchOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const panel = menuPanel.current;
+    if (!mobileMenuOpen || !panel) return;
+
+    // A menu that fits has no scroll range, so let the page take the wheel.
+    const updateContainment = () => {
+      panel.style.overscrollBehaviorY = panel.scrollHeight > panel.clientHeight ? "contain" : "auto";
+    };
+    const observer = new ResizeObserver(updateContainment);
+    observer.observe(panel);
+    if (panel.firstElementChild) observer.observe(panel.firstElementChild);
+    updateContainment();
+    return () => observer.disconnect();
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -306,7 +322,7 @@ export default function Header() {
 
       {/* Mobile Menu */}
       {mobileMenuOpen && (
-        <div id="mobile-navigation" className="min-h-0 overflow-y-auto overscroll-y-contain lg:hidden border-t border-gray-100 bg-white animate-slide-up">
+        <div ref={menuPanel} id="mobile-navigation" className="min-h-0 overflow-y-auto lg:hidden border-t border-gray-100 bg-white animate-slide-up">
           <div className="container mx-auto px-4 py-4">
             <form onSubmit={submitSearch} className="mb-4" role="search">
               <div className="relative">

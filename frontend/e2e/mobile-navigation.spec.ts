@@ -87,3 +87,18 @@ test("an intermediate body focus does not swallow a language click", async ({ pa
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await expect(menu).toBeVisible();
 });
+
+test("wheel scrolling reaches the page only when the open menu fits", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 932 });
+  await page.getByRole("button", { name: "Toggle menu" }).click();
+  const panel = page.locator("#mobile-navigation");
+  await expect(panel).toHaveCSS("overscroll-behavior-y", "auto");
+  await panel.hover();
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+  await page.setViewportSize({ width: 390, height: 480 });
+  await expect(panel).toHaveCSS("overscroll-behavior-y", "contain");
+  await page.setViewportSize({ width: 390, height: 932 });
+  await expect(panel).toHaveCSS("overscroll-behavior-y", "auto");
+});
