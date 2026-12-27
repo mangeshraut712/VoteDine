@@ -236,7 +236,11 @@ describe("authenticated routes", () => {
     }
   });
 
-  it("stores a calendar event on the room id, not the share code", async () => {
+  it.each([
+    ["2026-10-23T18:00:00.000Z", "2026-10-23T19:00:00.000Z"],
+    ["2026-10-23T23:30:00+05:30", "2026-10-24T00:30:00+05:30"],
+    ["2026-10-23T14:00:00-04:00", "2026-10-23T14:00:00-05:00"],
+  ])("stores the same dinner on the room id for %s to %s", async (startTime, endTime) => {
     const calendarEvent = {
       create: vi.fn(async ({ data }: { data: { roomId?: string; title: string; userId: number } }) => ({
         id: "event-1",
@@ -262,8 +266,8 @@ describe("authenticated routes", () => {
       payload: {
         roomId: "FRIDAY01",
         title: "Dinner",
-        startTime: "2026-10-23T18:00:00.000Z",
-        endTime: "2026-10-23T19:00:00.000Z",
+        startTime,
+        endTime,
       },
     });
 
@@ -271,11 +275,35 @@ describe("authenticated routes", () => {
     expect(JSON.parse(response.body).eventId).toBe("event-1");
     expect(calendarEvent.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
+        startTime: new Date("2026-10-23T18:00:00.000Z"),
+        endTime: new Date("2026-10-23T19:00:00.000Z"),
         userId: 7,
         roomId: "11111111-1111-1111-1111-111111111111",
         title: "Dinner",
       }),
     }));
+  });
+
+  it.each([
+    "2026-10-23T19:00:00+01:00",
+    "2026-10-23T19:00:00+02:00",
+    "2026-10-23T19:00:00",
+    "2026-10-23T19:00:00+25:00",
+  ])("rejects an invalid or non-later calendar end time %s", async (endTime) => {
+    const calendarEvent = { create: vi.fn() };
+    const room = { findFirst: vi.fn(async () => ({ id: "room-1" })) };
+    const app = await buildApp((instance) => calendarRoutes(instance), { calendarEvent, room });
+    apps.push(app);
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/events",
+      headers: { authorization: "Bearer valid" },
+      payload: { roomId: "FRIDAY01", title: "Dinner", startTime: "2026-10-23T18:00:00Z", endTime },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(calendarEvent.create).not.toHaveBeenCalled();
   });
 
   it("serves share links at /api/share and rejects javascript URLs", async () => {

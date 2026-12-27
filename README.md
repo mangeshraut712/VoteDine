@@ -244,6 +244,7 @@ The API is mounted under `/api` and documented in Swagger at `/docs`. Key routes
 - `GET /api/analytics/cuisines`
 - `GET /api/recommendations`
 - `GET /api/calendar/events`
+- `POST /api/calendar/events` accepts `startTime` and `endTime` with a UTC designator (`Z`) or a numeric offset such as `+05:30`. The end must be later than the start after both are converted to UTC.
 
 The leaderboard and analytics overview rank restaurants by total votes, with lower restaurant IDs first for ties. The cuisine list ranks by restaurant count, then by cuisine name in ascending database order. Both tie rules apply before the result limit.
 
