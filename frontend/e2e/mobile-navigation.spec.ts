@@ -25,6 +25,8 @@ for (const [width, height] of [[844, 360], [390, 640], [320, 360]] as const) {
     // Scroll only the menu. Focusing the last item can scroll the page too,
     // masking a clipped bottom edge when the preview banner is visible.
     const panel = page.locator("#mobile-navigation");
+    await expect(panel).toHaveCSS("overscroll-behavior-y", "contain");
+    const pageTop = await page.evaluate(() => window.scrollY);
     await panel.hover();
     await page.mouse.wheel(0, 1600);
     await expect.poll(() => last.evaluate(button => {
@@ -35,8 +37,10 @@ for (const [width, height] of [[844, 360], [390, 640], [320, 360]] as const) {
     })).toBe(true);
     await expect(last).toBeInViewport({ ratio: 0.99 });
     await expect(toggle).toBeInViewport();
+    await page.mouse.wheel(0, 575);
     await last.click();
     await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+    expect(await page.evaluate(() => window.scrollY)).toBe(pageTop);
     await page.keyboard.press("Escape");
     await expect(toggle).toBeFocused();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");

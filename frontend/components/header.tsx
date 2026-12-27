@@ -71,6 +71,7 @@ export default function Header() {
     const bar = header.current;
     if (!toggle || !bar) return;
     // Follow the actual responsive layout, including changes to the CSS breakpoint.
+    let previousTop: number | undefined;
     const fitMenu = () => {
       if (!toggle.getClientRects().length) {
         setMobileMenuOpen(false);
@@ -78,6 +79,8 @@ export default function Header() {
       }
       // A preview banner can sit above the sticky header until the page scrolls.
       const top = Math.max(0, bar.getBoundingClientRect().top);
+      if (top === previousTop) return;
+      previousTop = top;
       bar.style.maxHeight = `calc(100dvh - ${top}px)`;
     };
     const layout = new ResizeObserver(fitMenu);
@@ -303,7 +306,7 @@ export default function Header() {
 
       {/* Mobile Menu */}
       {mobileMenuOpen && (
-        <div id="mobile-navigation" className="min-h-0 overflow-y-auto lg:hidden border-t border-gray-100 bg-white animate-slide-up">
+        <div id="mobile-navigation" className="min-h-0 overflow-y-auto overscroll-y-contain lg:hidden border-t border-gray-100 bg-white animate-slide-up">
           <div className="container mx-auto px-4 py-4">
             <form onSubmit={submitSearch} className="mb-4" role="search">
               <div className="relative">
