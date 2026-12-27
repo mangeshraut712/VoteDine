@@ -15,43 +15,33 @@ describe("AI recommendation choices", () => {
     vi.unstubAllGlobals();
   });
 
+  const restaurant = (id: string, name: string) => ({
+    id,
+    name,
+    description: "Lunch",
+    confidence: 0.84,
+    score: 0.8,
+    insights: ["Fast seating"],
+  });
+  const ramen = restaurant("4", "Harbor Ramen");
+  const tacos = restaurant("9", "Sunset Tacos");
+  const results = (...recommendations: (typeof ramen)[]) => ({
+    ok: true,
+    json: async () => ({ success: true, data: { recommendations } }),
+  });
+
   it("drops the previous picks when a refresh responds with an error", async () => {
-    let fail = false;
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => {
-        if (fail) {
-          return {
-            ok: false,
-            status: 500,
-            json: async () => ({ success: false, message: "unavailable" }),
-          };
-        }
-        return {
-          ok: true,
-          json: async () => ({
-            success: true,
-            data: {
-              recommendations: [
-                {
-                  id: "4",
-                  name: "Harbor Ramen",
-                  description: "Quick savory bowls",
-                  confidence: 0.84,
-                  score: 0.8,
-                  insights: ["Fast seating"],
-                },
-              ],
-            },
-          }),
-        };
-      }),
+      vi
+        .fn()
+        .mockResolvedValueOnce(results(ramen))
+        .mockResolvedValueOnce({ ok: false, status: 500 }),
     );
 
     render(<AIRecommendationsPage />);
     expect(await screen.findByText("Harbor Ramen")).toBeTruthy();
 
-    fail = true;
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
 
     await waitFor(() => {
@@ -62,20 +52,6 @@ describe("AI recommendation choices", () => {
         ),
       ).toBeTruthy();
     });
-  });
-
-  const restaurant = (id: string, name: string) => ({
-    id,
-    name,
-    description: "Lunch",
-    confidence: 0.84,
-    insights: [],
-  });
-  const ramen = restaurant("4", "Harbor Ramen");
-  const tacos = restaurant("9", "Sunset Tacos");
-  const results = (...recommendations: (typeof ramen)[]) => ({
-    ok: true,
-    json: async () => ({ success: true, data: { recommendations } }),
   });
 
   it.each([
@@ -126,6 +102,40 @@ describe("AI recommendation choices", () => {
     clear.focus();
     fireEvent.click(clear);
     expect(document.activeElement).toBe(pick);
+    expect(screen.queryByText(/Your pick/)).toBeNull();
+  });
+
+  it("keeps Clear effective while a refresh is pending", async () => {
+    let finish!: (response: ReturnType<typeof results>) => void;
+    const delayed = new Promise<ReturnType<typeof results>>((resolve) => {
+      finish = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(results(ramen))
+        .mockReturnValueOnce(delayed),
+    );
+    render(<AIRecommendationsPage />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Pick Harbor Ramen" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(
+      screen.queryByRole("button", { name: "Pick Harbor Ramen" }),
+    ).toBeNull();
+    const clear = screen.getByRole("button", { name: "Clear" });
+    clear.focus();
+    fireEvent.click(clear);
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 1 }),
+    );
+    finish(results(ramen));
+    const pick = await screen.findByRole("button", {
+      name: "Pick Harbor Ramen",
+    });
+    expect(pick.hasAttribute("aria-current")).toBe(false);
     expect(screen.queryByText(/Your pick/)).toBeNull();
   });
 });
