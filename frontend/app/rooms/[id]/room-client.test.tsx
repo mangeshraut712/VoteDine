@@ -402,6 +402,60 @@ describe("room socket errors", () => {
     expect(input.value).toBe("Soup House");
   });
 
+  it("retries a failed join on the same connection without submitting the draft", async () => {
+    socketHarness.socket.emit.mockClear();
+    render(<RoomClient id="room-1" />);
+    const input = await screen.findByLabelText<HTMLInputElement>("Restaurant name");
+    fireEvent.change(input, { target: { value: "Garden Café" } });
+    act(() => socketHarness.emit("connect", {}));
+    const firstJoin = socketHarness.socket.emit.mock.calls[0];
+    expect(firstJoin?.[0]).toBe("join-room");
+
+    for (const count of [2, 3]) {
+      act(() => socketHarness.emit("error", { message: "Failed to join room" }));
+      fireEvent.click(screen.getByRole("button", { name: "Retry join" }));
+      expect(socketHarness.socket.emit).toHaveBeenCalledTimes(count);
+      expect(socketHarness.socket.emit.mock.calls[count - 1]).toEqual(firstJoin);
+      expect(screen.queryByRole("button", { name: "Retry join" })).toBeNull();
+      expect(screen.getByLabelText<HTMLButtonElement>("Add restaurant").disabled).toBe(true);
+    }
+
+    await act(async () => { socketHarness.emit("room-joined", {}); });
+    expect(screen.getByText("Live")).toBeTruthy();
+    expect(input.value).toBe("Garden Café");
+    expect(screen.getByLabelText<HTMLButtonElement>("Add restaurant").disabled).toBe(false);
+  });
+
+  it.each(["before", "after"])("can retry when the join fails %s a failed initial read", async (order) => {
+    let finish!: (response: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    render(<RoomClient id="room-1" />);
+    const failJoin = () => act(() => {
+      socketHarness.emit("connect", {});
+      socketHarness.emit("error", { message: "Failed to join room" });
+    });
+    if (order === "before") failJoin();
+    await act(async () => { finish(new Response(null, { status: 503 })); });
+    if (order === "after") failJoin();
+    fireEvent.click(screen.getByRole("button", { name: "Retry join" }));
+    await act(async () => { socketHarness.emit("room-joined", {}); });
+    expect(screen.getByText("Live")).toBeTruthy();
+    expect(screen.getByText("Sunset Tacos")).toBeTruthy();
+  });
+
+  it("withdraws manual join retry while disconnected", async () => {
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Sunset Tacos");
+    act(() => {
+      socketHarness.emit("connect", {});
+      socketHarness.emit("error", { message: "Failed to join room" });
+    });
+    expect(screen.getByRole("button", { name: "Retry join" })).toBeTruthy();
+    act(() => socketHarness.emit("disconnect", {}));
+    expect(screen.queryByRole("button", { name: "Retry join" })).toBeNull();
+    expect(screen.getByText("Connecting...")).toBeTruthy();
+  });
+
   it("keeps the same guest name when the socket reconnects", async () => {
     socketHarness.socket.emit.mockClear();
     render(<RoomClient id="room-1" />);

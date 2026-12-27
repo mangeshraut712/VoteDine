@@ -21,7 +21,7 @@ import { demoRoom, isDemoMode } from "@/lib/demo";
 import { readAuthToken, sessionTokenStorage } from "@/lib/auth-client";
 import { nextVoteTotal, sumVoteCount } from "@/lib/votes";
 
-function RoomSocketError({ message }: { message: string | null }) {
+function RoomSocketError({ message, onRetry }: { message: string | null; onRetry?: () => void }) {
   if (!message) return null;
   return (
     <p
@@ -29,6 +29,11 @@ function RoomSocketError({ message }: { message: string | null }) {
       className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
     >
       {message}
+      {onRetry && (
+        <button type="button" className="ml-2 font-medium underline" onClick={onRetry}>
+          Retry join
+        </button>
+      )}
     </p>
   );
 }
@@ -54,6 +59,7 @@ interface RoomState {
 
 export default function RoomClient({ id }: { id: string }) {
   const router = useRouter();
+  const retryJoin = useRef<(() => void) | null>(null);
   const reloadRoom = useRef<(() => Promise<void>) | null>(null);
   const [staleRoom, setStaleRoom] = useState<string | null>(null);
   const [peers, setPeers] = useState<Participant[]>([]);
@@ -113,6 +119,16 @@ export default function RoomClient({ id }: { id: string }) {
     const newSocket = io(socketUrl, token ? { auth: { token } } : undefined);
 
     const guestName = "Guest-" + Math.floor(Math.random() * 1000);
+    const clearJoinFailure = () => {
+      setSocketError((current) =>
+        current?.roomId === id && current.message === "Failed to join room" ? null : current
+      );
+    };
+    const joinRoom = () => {
+      clearJoinFailure();
+      setHasJoined(false);
+      newSocket.emit("join-room", { roomId: id, guestName });
+    };
     newSocket.on("connect", () => {
       if (closed) {
         // A final write may have completed while disconnected. Read it
@@ -120,11 +136,8 @@ export default function RoomClient({ id }: { id: string }) {
         refreshResults();
         return;
       }
-      setHasJoined(false);
-      newSocket.emit("join-room", {
-        roomId: id,
-        guestName,
-      });
+      retryJoin.current = joinRoom;
+      joinRoom();
     });
 
     const dismissSocketError = () => {
@@ -181,6 +194,8 @@ export default function RoomClient({ id }: { id: string }) {
     });
 
     newSocket.on("disconnect", () => {
+      retryJoin.current = null;
+      clearJoinFailure();
       setHasJoined(false);
     });
 
@@ -236,6 +251,7 @@ export default function RoomClient({ id }: { id: string }) {
           // Writes accepted before closure can still arrive after this read.
           // Keep result listeners until cleanup, but stop tracking live presence.
           closed = true;
+          retryJoin.current = null;
           setHasJoined(false);
           setPeers([]);
           dismissSocketError();
@@ -274,6 +290,7 @@ export default function RoomClient({ id }: { id: string }) {
     });
 
     return () => {
+      retryJoin.current = null;
       reloadRoom.current = null;
       newSocket.removeAllListeners();
       request?.abort();
@@ -335,6 +352,14 @@ export default function RoomClient({ id }: { id: string }) {
     setNewRestaurant("");
   };
 
+  const canRetryJoin = !roomState?.closed && !hasJoined && visibleSocketError === "Failed to join room";
+  const socketNotice = (
+    <RoomSocketError
+      message={visibleSocketError}
+      onRetry={canRetryJoin ? () => retryJoin.current?.() : undefined}
+    />
+  );
+
   if (error) {
     return (
       <div className="min-h-screen bg-white pt-24 pb-16">
@@ -345,6 +370,7 @@ export default function RoomClient({ id }: { id: string }) {
             </div>
             <h1 className="text-xl font-bold text-gray-900 mb-2">Error</h1>
             <p className="text-gray-500 mb-6">{error}</p>
+            {canRetryJoin && socketNotice}
             <Button
               onClick={() => router.push("/rooms")}
               variant="outline"
@@ -363,7 +389,7 @@ export default function RoomClient({ id }: { id: string }) {
     return (
       <div className="min-h-screen bg-white pt-24 pb-16 flex items-center justify-center">
         <div className="text-center" role="status" aria-live="polite">
-          <RoomSocketError message={visibleSocketError} />
+          {socketNotice}
           <Loader2 className="w-12 h-12 text-orange-500 animate-spin mx-auto mb-4" />
           <p className="text-gray-500">Loading room...</p>
         </div>
@@ -391,7 +417,7 @@ export default function RoomClient({ id }: { id: string }) {
     <div className="min-h-screen bg-white pt-20 pb-16">
       <div className="container mx-auto px-4">
         <div className="max-w-4xl mx-auto">
-          <RoomSocketError message={visibleSocketError} />
+          {socketNotice}
           {staleRoom === id && (
             <div role="alert" className="mb-4 rounded-xl border border-orange-200 bg-orange-50 p-3 text-orange-900">
               Could not refresh the room. Votes may be out of date.{" "}
