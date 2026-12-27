@@ -2,7 +2,6 @@
 
 import CalendarCard from "@/components/calendar-card";
 import { Calendar } from "lucide-react";
-import { Button } from "@/components/ui/button";
 
 export default function CalendarPage() {
   return (
@@ -20,25 +19,6 @@ export default function CalendarPage() {
 
           {/* Calendar Card */}
           <CalendarCard />
-
-          {/* Calendar Export Options */}
-          <div className="mt-6 p-6 bg-white border border-gray-100 rounded-2xl">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Export to Calendar</h2>
-            <div className="grid grid-cols-3 gap-3">
-              <Button variant="outline" className="flex flex-col items-center py-4 h-auto rounded-xl">
-                <span className="text-2xl mb-1">📅</span>
-                <span className="text-sm">Google</span>
-              </Button>
-              <Button variant="outline" className="flex flex-col items-center py-4 h-auto rounded-xl">
-                <span className="text-2xl mb-1">🍎</span>
-                <span className="text-sm">Apple</span>
-              </Button>
-              <Button variant="outline" className="flex flex-col items-center py-4 h-auto rounded-xl">
-                <span className="text-2xl mb-1">📨</span>
-                <span className="text-sm">Outlook</span>
-              </Button>
-            </div>
-          </div>
         </div>
       </div>
     </div>

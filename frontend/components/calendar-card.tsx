@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Calendar, Clock, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { readAuthToken, sessionTokenStorage } from "@/lib/auth-client";
+import { calendarFile } from "@/lib/calendar-file";
 import { isDemoMode } from "@/lib/demo";
 import { fetchUpcomingEvents, type UpcomingEvent } from "@/lib/calendar-client";
 
@@ -117,6 +118,7 @@ export default function CalendarCard() {
                   </div>
                 )}
               </div>
+              <CalendarDownload event={event} />
             </div>
           ))
         ) : loadError ? null : (
@@ -140,5 +142,19 @@ export default function CalendarCard() {
         </Button>
       )}
     </div>
+  );
+}
+
+function CalendarDownload({ event }: { event: UpcomingEvent }) {
+  const file = calendarFile(event);
+  if (!file) return null;
+  return (
+    <a
+      className="mt-3 inline-block text-sm font-medium text-blue-700 underline"
+      href={"data:text/calendar;charset=utf-8," + encodeURIComponent(file)}
+      download="votedine.ics"
+    >
+      Download calendar file (.ics)<span className="sr-only"> for {event.title}</span>
+    </a>
   );
 }

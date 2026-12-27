@@ -108,8 +108,8 @@ Group restaurant decisions with real-time voting, live updates, and restaurant d
 - **Live Transcripts**: See recognized commands in real time
 
 ### Calendar Integration
-- **One-Click Add**: Export winning restaurants to Google, Apple, or Outlook calendars
-- **Event Templates**: Auto-fill time, location, and attendee notes
+- On the Calendar page, choose **Download calendar file (.ics)** under a scheduled or ongoing dinner. Import the file into Google Calendar, Apple Calendar or Outlook.
+- The file includes the dinner title, start and end times, and location when available. It is created locally and does not connect or sync an external account.
 
 ### Analytics Dashboard
 - **Voting Insights**: Track top cuisines, active rooms, and vote momentum

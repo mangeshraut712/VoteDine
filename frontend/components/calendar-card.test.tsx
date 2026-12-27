@@ -47,6 +47,7 @@ it("stops at an exact page boundary without a link back to the calendar", async 
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ events: events.slice(0, 10) })));
   render(<CalendarCard />);
   await screen.findByText("Meal 10");
-  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.getAllByRole("link")).toHaveLength(10);
+  expect(document.querySelector('a[href="/calendar"]')).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
 });
