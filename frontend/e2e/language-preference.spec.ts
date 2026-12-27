@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.use({ locale: "en-US", serviceWorkers: "block" });
+test.use({ locale: "fr-FR", serviceWorkers: "block" });
 
 test("language settings update and persist the app language", async ({ page, baseURL }) => {
   const appOrigin = new URL(baseURL ?? "http://localhost:3000").origin;
@@ -12,6 +12,8 @@ test("language settings update and persist the app language", async ({ page, bas
   });
 
   await page.goto("/languages");
+  // The static page starts in English. Wait for the provider before clicking.
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await page.getByText("Español", { exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
 

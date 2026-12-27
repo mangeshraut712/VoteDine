@@ -67,10 +67,25 @@ export default function Header() {
   useEffect(() => {
     if (!mobileMenuOpen) return;
 
-    const desktop = window.matchMedia("(min-width: 1024px)");
-    const dismissOnDesktop = () => {
-      if (desktop.matches) setMobileMenuOpen(false);
+    const toggle = menuToggle.current;
+    const bar = header.current;
+    if (!toggle || !bar) return;
+    // Follow the actual responsive layout, including changes to the CSS breakpoint.
+    const fitMenu = () => {
+      if (!toggle.getClientRects().length) {
+        setMobileMenuOpen(false);
+        return;
+      }
+      // A preview banner can sit above the sticky header until the page scrolls.
+      const top = Math.max(0, bar.getBoundingClientRect().top);
+      bar.style.maxHeight = `calc(100dvh - ${top}px)`;
     };
+    const layout = new ResizeObserver(fitMenu);
+    layout.observe(toggle);
+    if (bar.previousElementSibling) layout.observe(bar.previousElementSibling);
+    fitMenu();
+    window.addEventListener("scroll", fitMenu, { passive: true });
+    window.addEventListener("resize", fitMenu);
     // WebKit can leave focus on the document after a pointer selects a language.
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
@@ -85,13 +100,14 @@ export default function Header() {
         setMobileMenuOpen(false);
       }
     };
-    dismissOnDesktop();
-    desktop.addEventListener("change", dismissOnDesktop);
     document.addEventListener("keydown", escape);
     document.addEventListener("focusin", dismissOutside);
     document.addEventListener("pointerdown", dismissOutside);
     return () => {
-      desktop.removeEventListener("change", dismissOnDesktop);
+      layout.disconnect();
+      window.removeEventListener("scroll", fitMenu);
+      window.removeEventListener("resize", fitMenu);
+      bar.style.removeProperty("max-height");
       document.removeEventListener("keydown", escape);
       document.removeEventListener("focusin", dismissOutside);
       document.removeEventListener("pointerdown", dismissOutside);
@@ -112,12 +128,12 @@ export default function Header() {
   return (
     <header
       ref={header}
-      className={`sticky top-0 z-50 w-full transition-all duration-300 ${scrolled
+      className={`sticky top-0 z-50 flex w-full flex-col transition-[background-color,box-shadow] duration-300 ${scrolled
           ? "bg-white/95 backdrop-blur-md shadow-md"
           : "bg-white border-b border-gray-100"
         }`}
     >
-      <div className="container mx-auto px-4">
+      <div className="container mx-auto shrink-0 px-4">
         <div className="flex items-center justify-between h-16 md:h-20">
           {/* Logo */}
           <Link
@@ -287,7 +303,7 @@ export default function Header() {
 
       {/* Mobile Menu */}
       {mobileMenuOpen && (
-        <div id="mobile-navigation" className="max-h-[calc(100dvh-4rem)] overflow-y-auto md:max-h-[calc(100dvh-5rem)] lg:hidden border-t border-gray-100 bg-white animate-slide-up">
+        <div id="mobile-navigation" className="min-h-0 overflow-y-auto lg:hidden border-t border-gray-100 bg-white animate-slide-up">
           <div className="container mx-auto px-4 py-4">
             <form onSubmit={submitSearch} className="mb-4" role="search">
               <div className="relative">

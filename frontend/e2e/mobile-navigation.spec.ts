@@ -12,19 +12,36 @@ test.beforeEach(async ({ page, baseURL }) => {
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
 });
 
-test("the last mobile language stays reachable without losing the menu toggle", async ({ page }) => {
-  const toggle = page.getByRole("button", { name: "Toggle menu" });
-  await toggle.click();
-  const last = page.locator("#mobile-navigation").getByRole("button", { name: "FR", exact: true });
-  await last.scrollIntoViewIfNeeded();
-  await expect(last).toBeInViewport({ ratio: 0.99 });
-  await expect(toggle).toBeInViewport();
-  await last.click();
-  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
-  await page.keyboard.press("Escape");
-  await expect(toggle).toBeFocused();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-});
+for (const [width, height] of [[844, 360], [390, 640], [320, 360]] as const) {
+  test(`the last language and toggle stay reachable at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    if (width === 320) {
+      // Model an additional row of controls above the menu.
+      await page.addStyleTag({ content: "header > :first-child { padding-bottom: 40px; }" });
+    }
+    const toggle = page.getByRole("button", { name: "Toggle menu" });
+    await toggle.click();
+    const last = page.locator("#mobile-navigation").getByRole("button", { name: "FR", exact: true });
+    // Scroll only the menu. Focusing the last item can scroll the page too,
+    // masking a clipped bottom edge when the preview banner is visible.
+    const panel = page.locator("#mobile-navigation");
+    await panel.hover();
+    await page.mouse.wheel(0, 1600);
+    await expect.poll(() => last.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(
+        rect.left + rect.width / 2, rect.top + rect.height / 2,
+      ));
+    })).toBe(true);
+    await expect(last).toBeInViewport({ ratio: 0.99 });
+    await expect(toggle).toBeInViewport();
+    await last.click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+    await page.keyboard.press("Escape");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+}
 
 test("mobile navigation closes on Escape and stays closed after desktop layout", async ({ page }) => {
   const toggle = page.getByRole("button", { name: "Toggle menu" });
