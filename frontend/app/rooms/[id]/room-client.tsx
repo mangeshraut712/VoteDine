@@ -202,6 +202,7 @@ export default function RoomClient({ id }: { id: string }) {
     setSocket(newSocket);
 
     const loadRoom = async () => {
+      if (!loaded) setError(null);
       request?.abort();
       request = new AbortController();
       const { signal } = request;
@@ -213,7 +214,7 @@ export default function RoomClient({ id }: { id: string }) {
         if (signal.aborted) return;
         if (!res.ok || !data?.success) {
           if (loaded) setStaleRoom(id);
-          else setError(data?.message || "Room not found");
+          else setError(data?.message || (res.status === 404 ? "Room not found" : "Failed to load room"));
           return;
         }
         const snapshot: RoomState = {
@@ -371,6 +372,13 @@ export default function RoomClient({ id }: { id: string }) {
             <h1 className="text-xl font-bold text-gray-900 mb-2">Error</h1>
             <p className="text-gray-500 mb-6">{error}</p>
             {canRetryJoin && socketNotice}
+            {!roomState && (
+              <div className="mb-3">
+                <Button type="button" onClick={() => void reloadRoom.current?.()}>
+                  Retry loading room
+                </Button>
+              </div>
+            )}
             <Button
               onClick={() => router.push("/rooms")}
               variant="outline"

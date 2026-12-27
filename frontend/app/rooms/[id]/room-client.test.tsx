@@ -443,6 +443,37 @@ describe("room socket errors", () => {
     expect(screen.getByText("Sunset Tacos")).toBeTruthy();
   });
 
+  it.each([true, false])("retries the room read after a successful join retry (active: %s)", async (isActive) => {
+    socketHarness.socket.emit.mockClear();
+    vi.mocked(fetch)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+    render(<RoomClient id="room-1" />);
+    await screen.findByText("Failed to load room");
+    act(() => {
+      socketHarness.emit("connect", {});
+      socketHarness.emit("error", { message: "Failed to join room" });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Retry join" }));
+    await act(async () => { socketHarness.emit("room-joined", {}); });
+    expect(screen.queryByRole("button", { name: "Retry join" })).toBeNull();
+
+    let finish!: (response: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry loading room" }));
+    expect(screen.getByText("Loading room...")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Retry loading room" })).toBeNull();
+    act(() => socketHarness.emit("vote-updated", { restaurantId: 1, votes: 19 }));
+    await act(async () => {
+      finish(new Response(JSON.stringify({ ...roomPayload, data: { ...roomPayload.data, isActive } })));
+    });
+    expect(screen.getByText(isActive ? "Live" : "Voting closed")).toBeTruthy();
+    expect(screen.getByText("19")).toBeTruthy();
+    expect(Boolean(screen.queryByLabelText("Add restaurant"))).toBe(isActive);
+    expect(socketHarness.socket.emit).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
   it("withdraws manual join retry while disconnected", async () => {
     render(<RoomClient id="room-1" />);
     await screen.findByText("Sunset Tacos");
