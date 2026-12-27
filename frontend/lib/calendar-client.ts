@@ -1,3 +1,4 @@
+import { iso } from "zod/mini";
 import { apiUrl } from "./api";
 
 export interface UpcomingEvent {
@@ -6,6 +7,16 @@ export interface UpcomingEvent {
   startTime: string;
   endTime: string;
   location: string;
+}
+
+const eventTime = iso.datetime({ offset: true });
+
+export function isEventTime(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  // Date.parse can roll February 29 into March. Check the written day first,
+  // keeping compact offsets such as -0400 compatible with -04:00.
+  const normalized = value.toUpperCase().replace(/([+-]\d{2})(\d{2})$/, "$1:$2");
+  return eventTime.safeParse(normalized).success && Number.isFinite(Date.parse(value));
 }
 
 /** GET /api/calendar/events requires a Bearer token; send the session token when there is one. */
@@ -29,8 +40,8 @@ export async function fetchUpcomingEvents(
     if (
       typeof event?.id !== "string" || !event.id.trim() ||
       typeof event.title !== "string" || !event.title.trim() ||
-      typeof event.startTime !== "string" || !Number.isFinite(Date.parse(event.startTime)) ||
-      typeof event.endTime !== "string" || !Number.isFinite(Date.parse(event.endTime)) ||
+      !isEventTime(event.startTime) ||
+      !isEventTime(event.endTime) ||
       (event.location != null && typeof event.location !== "string")
     ) {
       throw new Error("Invalid calendar response");

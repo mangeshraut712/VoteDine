@@ -26,3 +26,12 @@ it("skips invalid intervals, including times identical at second precision", () 
     expect(calendarFile({ ...event, endTime })).toBeNull();
   }
 });
+
+it("never shifts a nonexistent day into the following month in a download", () => {
+  const invalid = { ...event, startTime: "2030-02-29T18:00:00Z", endTime: "2030-03-01T19:00:00Z" };
+  expect(calendarFile(invalid)).toBeNull();
+  expect(calendarFile({ ...event, endTime: "2030-04-31T00:30:00Z" })).toBeNull();
+  expect(calendarFile({
+    ...event, startTime: "2032-02-29T23:30:00-0400", endTime: "2032-03-01T00:30:00-04:00",
+  })).toContain("DTSTART:20320301T033000Z\r\nDTEND:20320301T043000Z");
+});

@@ -1,4 +1,4 @@
-import type { UpcomingEvent } from "./calendar-client";
+import { isEventTime, type UpcomingEvent } from "./calendar-client";
 
 function escapeText(value: string) {
   return value.replace(/([\\,;])/g, "\\$1").replace(/\r\n?|\n/g, "\\n");
@@ -27,6 +27,7 @@ function utc(date: Date) {
 
 export function calendarFile(event: UpcomingEvent & { status?: string }, now = new Date()) {
   if (event.status === "cancelled" || event.status === "completed") return null;
+  if (!isEventTime(event.startTime) || !isEventTime(event.endTime)) return null;
   const start = new Date(event.startTime);
   const end = new Date(event.endTime);
   if (!(end > start) || utc(start) === utc(end)) return null;
