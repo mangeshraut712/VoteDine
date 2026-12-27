@@ -12,11 +12,13 @@ const shareOptions = [
 ];
 
 export default function ShareActions() {
-  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copying" | "copied" | "failed">("idle");
+  const copying = copyStatus === "copying";
   const copied = copyStatus === "copied";
 
   const handleCopyLink = async () => {
-    setCopyStatus("idle");
+    if (copying) return;
+    setCopyStatus("copying");
     try {
       if (!navigator.clipboard?.writeText) {
         setCopyStatus("failed");
@@ -65,6 +67,7 @@ export default function ShareActions() {
           <Button
             key={option.label}
             variant="outline"
+            disabled={option.label === "Copy Link" && copying}
             onClick={() => handleShare(option.label)}
             className="flex items-center justify-center gap-2 py-3 rounded-xl hover:bg-gray-50"
           >
@@ -95,6 +98,7 @@ export default function ShareActions() {
         <Button
           size="sm"
           variant="ghost"
+          disabled={copying}
           onClick={handleCopyLink}
           aria-label={copied ? "Link copied" : "Copy link"}
           className="shrink-0"
@@ -107,6 +111,7 @@ export default function ShareActions() {
         </Button>
       </div>
       <p role="status" className="mt-2 text-sm text-gray-600">
+        {copying && "Copying link…"}
         {copyStatus === "failed" && "Couldn't copy automatically. Copy the link manually from the field above."}
         {copyStatus === "copied" && <span className="sr-only">Link copied</span>}
       </p>
