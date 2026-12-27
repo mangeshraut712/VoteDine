@@ -168,7 +168,7 @@ export default function Header() {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav className="hidden xl:flex items-center gap-1">
             {navLinks.map((link) => {
               const Icon = link.icon;
               const active = isActive(link.href);
@@ -176,7 +176,7 @@ export default function Header() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${active
+                  className={`flex items-center gap-2 px-2 2xl:px-4 py-2 rounded-lg font-medium transition-all ${active
                       ? "bg-orange-50 text-orange-600"
                       : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                     }`}
@@ -189,7 +189,7 @@ export default function Header() {
           </nav>
 
           {/* Desktop Actions */}
-          <div className="hidden lg:flex items-center gap-3">
+          <div className="hidden xl:flex items-center gap-3">
             {/* Search */}
             <div className="relative">
               {searchOpen ? (
@@ -201,7 +201,7 @@ export default function Header() {
                     placeholder="Search restaurants..."
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
-                    className="w-64 pl-10 pr-4 py-2 rounded-lg border-gray-200 focus:border-orange-300"
+                    className="w-44 2xl:w-64 pl-10 pr-4 py-2 rounded-lg border-gray-200 focus:border-orange-300"
                     autoFocus
                     onBlur={() => setTimeout(() => setSearchOpen(false), 200)}
                   />
@@ -306,7 +306,7 @@ export default function Header() {
               event.currentTarget.focus({ preventScroll: true });
               setMobileMenuOpen(!mobileMenuOpen);
             }}
-            className="lg:hidden p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-colors"
+            className="xl:hidden p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-colors"
             aria-label="Toggle menu"
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-navigation"
@@ -322,7 +322,7 @@ export default function Header() {
 
       {/* Mobile Menu */}
       {mobileMenuOpen && (
-        <div ref={menuPanel} id="mobile-navigation" className="min-h-0 overflow-y-auto lg:hidden border-t border-gray-100 bg-white animate-slide-up">
+        <div ref={menuPanel} id="mobile-navigation" className="min-h-0 overflow-y-auto xl:hidden border-t border-gray-100 bg-white animate-slide-up">
           <div className="container mx-auto px-4 py-4">
             <form onSubmit={submitSearch} className="mb-4" role="search">
               <div className="relative">

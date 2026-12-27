@@ -102,3 +102,20 @@ test("wheel scrolling reaches the page only when the open menu fits", async ({ p
   await page.setViewportSize({ width: 390, height: 932 });
   await expect(panel).toHaveCSS("overscroll-behavior-y", "auto");
 });
+
+test("the account and room controls fit when search is expanded on a laptop", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const header = page.getByRole("banner");
+  await header.getByRole("button", { name: "Search restaurants" }).click();
+  await expect(header.getByRole("searchbox")).toBeVisible();
+  await expect(header.getByRole("link", { name: "Account" })).toBeInViewport({ ratio: 0.99 });
+  await expect(header.getByRole("button", { name: "Create Room" })).toBeInViewport({ ratio: 0.99 });
+
+  await page.setViewportSize({ width: 1100, height: 768 });
+  const toggle = page.getByRole("button", { name: "Toggle menu" });
+  await toggle.click();
+  await expect(page.locator("#mobile-navigation").getByRole("searchbox")).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator("#mobile-navigation")).toHaveCount(0);
+  await expect(header.getByRole("link", { name: "Account" })).toBeInViewport({ ratio: 0.99 });
+});
