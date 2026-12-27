@@ -345,6 +345,63 @@ describe("room socket errors", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  it("keeps room actions disabled until membership is confirmed after each connection", async () => {
+    render(<RoomClient id="room-1" />);
+    const input = await screen.findByLabelText<HTMLInputElement>("Restaurant name");
+    fireEvent.change(input, { target: { value: "Garden Café" } });
+    const add = screen.getByLabelText<HTMLButtonElement>("Add restaurant");
+    const up = screen.getByLabelText<HTMLButtonElement>("Upvote Sunset Tacos");
+    const down = screen.getByLabelText<HTMLButtonElement>("Downvote Sunset Tacos");
+    const expectDisabled = (disabled: boolean) => {
+      for (const button of [add, up, down]) expect(button.disabled).toBe(disabled);
+    };
+
+    expectDisabled(true);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      act(() => socketHarness.emit("connect", {}));
+      expectDisabled(true);
+      expect(screen.queryByText("Live")).toBeNull();
+      fireEvent.click(add);
+      expect(input.value).toBe("Garden Café");
+      await act(async () => { socketHarness.emit("room-joined", {}); });
+      expect(screen.getByText("Live")).toBeTruthy();
+      expectDisabled(false);
+      if (!attempt) {
+        act(() => socketHarness.emit("disconnect", {}));
+        expectDisabled(true);
+        expect(screen.getByText("4")).toBeTruthy();
+      }
+    }
+
+    fireEvent.click(add);
+    expect(socketHarness.socket.emit).toHaveBeenCalledWith("add-restaurant", {
+      roomId: "room-1", name: "Garden Café",
+    });
+    expect(input.value).toBe("");
+  });
+
+  it("does not announce Live or submit a suggestion after a rejected join", async () => {
+    render(<RoomClient id="room-1" />);
+    const input = await screen.findByLabelText<HTMLInputElement>("Restaurant name");
+    fireEvent.change(input, { target: { value: "Soup House" } });
+    act(() => {
+      socketHarness.emit("connect", {});
+      socketHarness.emit("error", { message: "Failed to join room" });
+    });
+    fireEvent.click(screen.getByLabelText("Add restaurant"));
+    expect(input.value).toBe("Soup House");
+    expect(screen.queryByText("Live")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("Failed to join room");
+    expect(screen.getByText("Not connected")).toBeTruthy();
+    await act(async () => {
+      socketHarness.emit("connect", {});
+      socketHarness.emit("room-joined", {});
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Live")).toBeTruthy();
+    expect(input.value).toBe("Soup House");
+  });
+
   it("keeps the same guest name when the socket reconnects", async () => {
     socketHarness.socket.emit.mockClear();
     render(<RoomClient id="room-1" />);

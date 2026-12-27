@@ -58,7 +58,7 @@ export default function RoomClient({ id }: { id: string }) {
   const [staleRoom, setStaleRoom] = useState<string | null>(null);
   const [peers, setPeers] = useState<Participant[]>([]);
   const [socket, setSocket] = useState<Socket | null>(null);
-  const [isConnected, setIsConnected] = useState(false);
+  const [hasJoined, setHasJoined] = useState(false);
   const [roomState, setRoomState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [socketError, setSocketError] = useState<{ roomId: string; message: string } | null>(null);
@@ -78,7 +78,7 @@ export default function RoomClient({ id }: { id: string }) {
         name: id === demoRoom.code ? demoRoom.name : `Demo room ${id}`,
         code: id,
       });
-      setIsConnected(true);
+      setHasJoined(true);
       return;
     }
 
@@ -96,7 +96,7 @@ export default function RoomClient({ id }: { id: string }) {
       else void loadRoom();
     };
     setPeers([]);
-    setIsConnected(false);
+    setHasJoined(false);
     setRoomState(null);
     setStaleRoom(null);
     setError(null);
@@ -120,7 +120,7 @@ export default function RoomClient({ id }: { id: string }) {
         refreshResults();
         return;
       }
-      setIsConnected(true);
+      setHasJoined(false);
       newSocket.emit("join-room", {
         roomId: id,
         guestName,
@@ -181,7 +181,7 @@ export default function RoomClient({ id }: { id: string }) {
     });
 
     newSocket.on("disconnect", () => {
-      setIsConnected(false);
+      setHasJoined(false);
     });
 
     setSocket(newSocket);
@@ -236,7 +236,7 @@ export default function RoomClient({ id }: { id: string }) {
           // Writes accepted before closure can still arrive after this read.
           // Keep result listeners until cleanup, but stop tracking live presence.
           closed = true;
-          setIsConnected(false);
+          setHasJoined(false);
           setPeers([]);
           dismissSocketError();
         }
@@ -263,7 +263,15 @@ export default function RoomClient({ id }: { id: string }) {
     // after the server confirms membership on each connection.
     reloadRoom.current = loadRoom;
     void loadRoom();
-    newSocket.on("room-joined", () => closed ? refreshResults() : loadRoom());
+    newSocket.on("room-joined", () => {
+      if (closed) return refreshResults();
+      setHasJoined(true);
+      setSocketError((current) =>
+        current?.roomId === id && ["Room not found", "Failed to join room"].includes(current.message)
+          ? null : current
+      );
+      void loadRoom();
+    });
 
     return () => {
       reloadRoom.current = null;
@@ -286,11 +294,11 @@ export default function RoomClient({ id }: { id: string }) {
       });
       return;
     }
+    if (!socket || !hasJoined) return;
     if (!readAuthToken(sessionTokenStorage())) {
       setError("Sign in to vote");
       return;
     }
-    if (!socket || !isConnected) return;
     socket.emit("vote", {
       roomId: id,
       restaurantId,
@@ -319,7 +327,7 @@ export default function RoomClient({ id }: { id: string }) {
       setNewRestaurant("");
       return;
     }
-    if (!socket || !isConnected) return;
+    if (!socket || !hasJoined) return;
     socket.emit("add-restaurant", {
       roomId: id,
       name: newRestaurant.trim(),
@@ -419,10 +427,13 @@ export default function RoomClient({ id }: { id: string }) {
                   Voting closed
                 </span>
               ) : (
-                <div className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-600 rounded-xl">
-                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+                <div
+                  role="status"
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl ${hasJoined ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-700"}`}
+                >
+                  <div className={`w-2 h-2 rounded-full ${hasJoined ? "bg-green-500 animate-pulse" : "bg-gray-400"}`} />
                   <span className="text-sm font-medium">
-                    {isDemoMode ? "Demo" : isConnected ? "Live" : "Connecting..."}
+                    {isDemoMode ? "Demo" : hasJoined ? "Live" : visibleSocketError ? "Not connected" : "Connecting..."}
                   </span>
                 </div>
               )}
@@ -450,6 +461,7 @@ export default function RoomClient({ id }: { id: string }) {
                   />
                   <Button
                     type="button"
+                    disabled={!hasJoined}
                     onClick={addRestaurant}
                     aria-label="Add restaurant"
                     className="h-12 px-6 bg-orange-500 hover:bg-orange-600 text-white rounded-xl"
@@ -478,9 +490,10 @@ export default function RoomClient({ id }: { id: string }) {
                         {!closed && (
                           <button
                             type="button"
+                            disabled={!hasJoined}
                             onClick={() => handleVote(restaurant.id, true)}
                             aria-label={`Upvote ${restaurant.name}`}
-                            className="p-2 text-gray-400 hover:text-green-500 hover:bg-green-50 rounded-lg transition-colors"
+                            className="p-2 text-gray-400 disabled:cursor-not-allowed disabled:opacity-50 enabled:hover:text-green-500 enabled:hover:bg-green-50 rounded-lg transition-colors"
                           >
                             <ThumbsUp className="w-5 h-5" />
                           </button>
@@ -491,9 +504,10 @@ export default function RoomClient({ id }: { id: string }) {
                         {!closed && (
                           <button
                             type="button"
+                            disabled={!hasJoined}
                             onClick={() => handleVote(restaurant.id, false)}
                             aria-label={`Downvote ${restaurant.name}`}
-                            className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                            className="p-2 text-gray-400 disabled:cursor-not-allowed disabled:opacity-50 enabled:hover:text-red-500 enabled:hover:bg-red-50 rounded-lg transition-colors"
                           >
                             <ThumbsDown className="w-5 h-5" />
                           </button>
