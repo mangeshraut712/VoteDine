@@ -66,9 +66,9 @@ function RoomForm({ invite }: { invite: string }) {
       }
       setError(data?.message || "Could not create the room");
     } catch {
-      setError("Could not create the room");
+      if (form.isConnected) setError("Could not create the room");
     } finally {
-      setIsLoading(false);
+      if (form.isConnected) setIsLoading(false);
     }
   };
 
@@ -87,12 +87,12 @@ function RoomForm({ invite }: { invite: string }) {
       const token = readAuthToken(sessionTokenStorage());
       const response = await fetch(`/api/rooms/${encodeURIComponent(code)}`);
       const data = await response.json().catch(() => null);
+      // A different invitation can replace this form during the lookup.
+      if (!form.isConnected) return;
       if (!response.ok || !data?.success) {
         setError(data?.message || "Room not found");
         return;
       }
-      // A different invitation can replace this form during the lookup.
-      if (!form.isConnected) return;
       // Signed-out visitors can view the room; only signed-in users become members.
       if (token) {
         const join = await fetch(`/api/rooms/${encodeURIComponent(code)}/join`, {
@@ -105,15 +105,16 @@ function RoomForm({ invite }: { invite: string }) {
         });
         if (!join.ok && join.status !== 409) {
           const joinData = await join.json().catch(() => null);
+          if (!form.isConnected) return;
           setError(joinData?.message || "Could not join the room");
           return;
         }
       }
       if (form.isConnected) router.push(`/rooms/${code}`);
     } catch {
-      setError("Could not join the room");
+      if (form.isConnected) setError("Could not join the room");
     } finally {
-      setIsLoading(false);
+      if (form.isConnected) setIsLoading(false);
     }
   };
 

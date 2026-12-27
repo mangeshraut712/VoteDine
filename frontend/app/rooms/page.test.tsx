@@ -64,6 +64,30 @@ describe("room create and join errors", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it.each(["lookup", "membership"])("skips a late %s error after replacing the invitation", async (stage) => {
+    let finish!: (body: object) => void;
+    const body = new Promise<object>((resolve) => { finish = resolve; });
+    const readBody = vi.fn(() => body);
+    const request = vi.fn();
+    if (stage === "membership") request.mockResolvedValueOnce(new Response(JSON.stringify({ success: true })));
+    request.mockResolvedValueOnce({ ok: false, status: 503, json: readBody });
+    vi.stubGlobal("fetch", request);
+    window.history.replaceState(null, "", "/rooms/?code=ABC12345");
+    sessionStorage.setItem("votedine.token", "test-only");
+    const { rerender } = render(<RoomsPage />);
+    fireEvent.submit(screen.getByLabelText("Room Code").closest("form")!);
+    await waitFor(() => expect(readBody).toHaveBeenCalledTimes(1));
+
+    window.history.replaceState(null, "", "/rooms/?code=NEW12345");
+    rerender(<RoomsPage />);
+    const staleMessage = vi.fn(() => "Previous room error");
+    await act(async () => { finish({ get message() { return staleMessage(); } }); });
+    expect(staleMessage).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByDisplayValue<HTMLInputElement>("NEW12345").readOnly).toBe(false);
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("ignores malformed invitation codes", () => {
     window.history.replaceState(null, "", "/rooms/?code=bad");
     render(<RoomsPage />);
