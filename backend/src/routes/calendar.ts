@@ -6,10 +6,12 @@ import { getAuthUserId } from '../lib/auth-user.js';
 import { roomLookupFilter } from '../lib/room-code.js';
 import { authenticate } from '../middleware/authenticate.js';
 
+const eventTime = z.string().datetime({ offset: true });
+
 const eventBodySchema = z.object({
   roomId: z.string().trim().min(1).max(64),
-  startTime: z.string().datetime(),
-  endTime: z.string().datetime(),
+  startTime: eventTime,
+  endTime: eventTime,
   title: z.string().trim().min(1).max(200),
   description: z.string().trim().max(2000).optional(),
   location: z.string().trim().max(500).optional(),
