@@ -245,6 +245,8 @@ The API is mounted under `/api` and documented in Swagger at `/docs`. Key routes
 - `GET /api/recommendations`
 - `GET /api/calendar/events`
 
+If a calendar page contains an incomplete event, the Calendar view keeps earlier pages visible. Choose **Retry** to request the same page again. Events without a location are supported.
+
 The leaderboard and analytics overview rank restaurants by total votes, with lower restaurant IDs first for ties. The cuisine list ranks by restaurant count, then by cuisine name in ascending database order. Both tie rules apply before the result limit.
 
 Socket.io events are handled in `backend/src/socket/handlers.ts`.

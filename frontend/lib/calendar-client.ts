@@ -20,7 +20,28 @@ export async function fetchUpcomingEvents(
   });
   if (response.status === 401) return [];
   if (!response.ok) throw new Error(`Calendar request failed (${response.status})`);
-  const data = (await response.json()) as { events?: UpcomingEvent[] } | null;
+  const data = (await response.json()) as { events?: unknown } | null;
   if (!Array.isArray(data?.events)) throw new Error("Invalid calendar response");
-  return data.events;
+  // Reject the entire page before updating the list. Dropping just one row
+  // would change the page length and could hide the next page.
+  return data.events.map((value: unknown) => {
+    const event = value as Partial<UpcomingEvent> | null;
+    if (
+      typeof event?.id !== "string" || !event.id.trim() ||
+      typeof event.title !== "string" || !event.title.trim() ||
+      typeof event.startTime !== "string" || !Number.isFinite(Date.parse(event.startTime)) ||
+      typeof event.endTime !== "string" || !Number.isFinite(Date.parse(event.endTime)) ||
+      (event.location != null && typeof event.location !== "string")
+    ) {
+      throw new Error("Invalid calendar response");
+    }
+    return {
+      ...event,
+      id: event.id,
+      title: event.title,
+      startTime: event.startTime,
+      endTime: event.endTime,
+      location: event.location ?? "",
+    };
+  });
 }
