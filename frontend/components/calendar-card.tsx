@@ -31,8 +31,13 @@ export default function CalendarCard() {
         if (!active) return;
         setEvents((previous) => {
           const byId = new Map(previous.map((event) => [event.id, event]));
-          for (const event of rows.slice(0, PAGE_SIZE)) byId.set(event.id, event);
-          return Array.from(byId.values());
+          // The extra row may be a dinner already on screen that moved later.
+          // Apply its new details now, but keep unseen dinners on the next page.
+          rows.forEach((event, index) => {
+            if (index < PAGE_SIZE || byId.has(event.id)) byId.set(event.id, event);
+          });
+          // Updating a Map entry keeps its original position even after rescheduling.
+          return Array.from(byId.values()).sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
         });
         setHasMore(rows.length > PAGE_SIZE);
       } catch {
