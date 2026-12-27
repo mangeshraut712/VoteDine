@@ -21,7 +21,7 @@ import { demoRoom, isDemoMode } from "@/lib/demo";
 import { readAuthToken, sessionTokenStorage } from "@/lib/auth-client";
 import { nextVoteTotal, sumVoteCount } from "@/lib/votes";
 
-function RoomSocketError({ message }: { message: string | null }) {
+function RoomSocketError({ message, onRetry }: { message: string | null; onRetry?: () => void }) {
   if (!message) return null;
   return (
     <p
@@ -29,6 +29,11 @@ function RoomSocketError({ message }: { message: string | null }) {
       className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
     >
       {message}
+      {onRetry && (
+        <button type="button" className="ml-2 font-medium underline" onClick={onRetry}>
+          Retry join
+        </button>
+      )}
     </p>
   );
 }
@@ -54,11 +59,12 @@ interface RoomState {
 
 export default function RoomClient({ id }: { id: string }) {
   const router = useRouter();
+  const retryJoin = useRef<(() => void) | null>(null);
   const reloadRoom = useRef<(() => Promise<void>) | null>(null);
   const [staleRoom, setStaleRoom] = useState<string | null>(null);
   const [peers, setPeers] = useState<Participant[]>([]);
   const [socket, setSocket] = useState<Socket | null>(null);
-  const [isConnected, setIsConnected] = useState(false);
+  const [hasJoined, setHasJoined] = useState(false);
   const [roomState, setRoomState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [socketError, setSocketError] = useState<{ roomId: string; message: string } | null>(null);
@@ -78,7 +84,7 @@ export default function RoomClient({ id }: { id: string }) {
         name: id === demoRoom.code ? demoRoom.name : `Demo room ${id}`,
         code: id,
       });
-      setIsConnected(true);
+      setHasJoined(true);
       return;
     }
 
@@ -96,7 +102,7 @@ export default function RoomClient({ id }: { id: string }) {
       else void loadRoom();
     };
     setPeers([]);
-    setIsConnected(false);
+    setHasJoined(false);
     setRoomState(null);
     setStaleRoom(null);
     setError(null);
@@ -113,6 +119,16 @@ export default function RoomClient({ id }: { id: string }) {
     const newSocket = io(socketUrl, token ? { auth: { token } } : undefined);
 
     const guestName = "Guest-" + Math.floor(Math.random() * 1000);
+    const clearJoinFailure = () => {
+      setSocketError((current) =>
+        current?.roomId === id && current.message === "Failed to join room" ? null : current
+      );
+    };
+    const joinRoom = () => {
+      clearJoinFailure();
+      setHasJoined(false);
+      newSocket.emit("join-room", { roomId: id, guestName });
+    };
     newSocket.on("connect", () => {
       if (closed) {
         // A final write may have completed while disconnected. Read it
@@ -120,11 +136,8 @@ export default function RoomClient({ id }: { id: string }) {
         refreshResults();
         return;
       }
-      setIsConnected(true);
-      newSocket.emit("join-room", {
-        roomId: id,
-        guestName,
-      });
+      retryJoin.current = joinRoom;
+      joinRoom();
     });
 
     const dismissSocketError = () => {
@@ -181,12 +194,15 @@ export default function RoomClient({ id }: { id: string }) {
     });
 
     newSocket.on("disconnect", () => {
-      setIsConnected(false);
+      retryJoin.current = null;
+      clearJoinFailure();
+      setHasJoined(false);
     });
 
     setSocket(newSocket);
 
     const loadRoom = async () => {
+      if (!loaded) setError(null);
       request?.abort();
       request = new AbortController();
       const { signal } = request;
@@ -198,7 +214,7 @@ export default function RoomClient({ id }: { id: string }) {
         if (signal.aborted) return;
         if (!res.ok || !data?.success) {
           if (loaded) setStaleRoom(id);
-          else setError(data?.message || "Room not found");
+          else setError(data?.message || (res.status === 404 ? "Room not found" : "Failed to load room"));
           return;
         }
         const snapshot: RoomState = {
@@ -236,7 +252,8 @@ export default function RoomClient({ id }: { id: string }) {
           // Writes accepted before closure can still arrive after this read.
           // Keep result listeners until cleanup, but stop tracking live presence.
           closed = true;
-          setIsConnected(false);
+          retryJoin.current = null;
+          setHasJoined(false);
           setPeers([]);
           dismissSocketError();
         }
@@ -263,9 +280,18 @@ export default function RoomClient({ id }: { id: string }) {
     // after the server confirms membership on each connection.
     reloadRoom.current = loadRoom;
     void loadRoom();
-    newSocket.on("room-joined", () => closed ? refreshResults() : loadRoom());
+    newSocket.on("room-joined", () => {
+      if (closed) return refreshResults();
+      setHasJoined(true);
+      setSocketError((current) =>
+        current?.roomId === id && ["Room not found", "Failed to join room"].includes(current.message)
+          ? null : current
+      );
+      void loadRoom();
+    });
 
     return () => {
+      retryJoin.current = null;
       reloadRoom.current = null;
       newSocket.removeAllListeners();
       request?.abort();
@@ -286,11 +312,11 @@ export default function RoomClient({ id }: { id: string }) {
       });
       return;
     }
+    if (!socket || !hasJoined) return;
     if (!readAuthToken(sessionTokenStorage())) {
       setError("Sign in to vote");
       return;
     }
-    if (!socket || !isConnected) return;
     socket.emit("vote", {
       roomId: id,
       restaurantId,
@@ -319,13 +345,21 @@ export default function RoomClient({ id }: { id: string }) {
       setNewRestaurant("");
       return;
     }
-    if (!socket || !isConnected) return;
+    if (!socket || !hasJoined) return;
     socket.emit("add-restaurant", {
       roomId: id,
       name: newRestaurant.trim(),
     });
     setNewRestaurant("");
   };
+
+  const canRetryJoin = !roomState?.closed && !hasJoined && visibleSocketError === "Failed to join room";
+  const socketNotice = (
+    <RoomSocketError
+      message={visibleSocketError}
+      onRetry={canRetryJoin ? () => retryJoin.current?.() : undefined}
+    />
+  );
 
   if (error) {
     return (
@@ -337,6 +371,14 @@ export default function RoomClient({ id }: { id: string }) {
             </div>
             <h1 className="text-xl font-bold text-gray-900 mb-2">Error</h1>
             <p className="text-gray-500 mb-6">{error}</p>
+            {canRetryJoin && socketNotice}
+            {!roomState && (
+              <div className="mb-3">
+                <Button type="button" onClick={() => void reloadRoom.current?.()}>
+                  Retry loading room
+                </Button>
+              </div>
+            )}
             <Button
               onClick={() => router.push("/rooms")}
               variant="outline"
@@ -355,7 +397,7 @@ export default function RoomClient({ id }: { id: string }) {
     return (
       <div className="min-h-screen bg-white pt-24 pb-16 flex items-center justify-center">
         <div className="text-center" role="status" aria-live="polite">
-          <RoomSocketError message={visibleSocketError} />
+          {socketNotice}
           <Loader2 className="w-12 h-12 text-orange-500 animate-spin mx-auto mb-4" />
           <p className="text-gray-500">Loading room...</p>
         </div>
@@ -383,7 +425,7 @@ export default function RoomClient({ id }: { id: string }) {
     <div className="min-h-screen bg-white pt-20 pb-16">
       <div className="container mx-auto px-4">
         <div className="max-w-4xl mx-auto">
-          <RoomSocketError message={visibleSocketError} />
+          {socketNotice}
           {staleRoom === id && (
             <div role="alert" className="mb-4 rounded-xl border border-orange-200 bg-orange-50 p-3 text-orange-900">
               Could not refresh the room. Votes may be out of date.{" "}
@@ -419,10 +461,13 @@ export default function RoomClient({ id }: { id: string }) {
                   Voting closed
                 </span>
               ) : (
-                <div className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-600 rounded-xl">
-                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+                <div
+                  role="status"
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl ${hasJoined ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-700"}`}
+                >
+                  <div className={`w-2 h-2 rounded-full ${hasJoined ? "bg-green-500 animate-pulse" : "bg-gray-400"}`} />
                   <span className="text-sm font-medium">
-                    {isDemoMode ? "Demo" : isConnected ? "Live" : "Connecting..."}
+                    {isDemoMode ? "Demo" : hasJoined ? "Live" : visibleSocketError ? "Not connected" : "Connecting..."}
                   </span>
                 </div>
               )}
@@ -450,6 +495,7 @@ export default function RoomClient({ id }: { id: string }) {
                   />
                   <Button
                     type="button"
+                    disabled={!hasJoined}
                     onClick={addRestaurant}
                     aria-label="Add restaurant"
                     className="h-12 px-6 bg-orange-500 hover:bg-orange-600 text-white rounded-xl"
@@ -478,9 +524,10 @@ export default function RoomClient({ id }: { id: string }) {
                         {!closed && (
                           <button
                             type="button"
+                            disabled={!hasJoined}
                             onClick={() => handleVote(restaurant.id, true)}
                             aria-label={`Upvote ${restaurant.name}`}
-                            className="p-2 text-gray-400 hover:text-green-500 hover:bg-green-50 rounded-lg transition-colors"
+                            className="p-2 text-gray-400 disabled:cursor-not-allowed disabled:opacity-50 enabled:hover:text-green-500 enabled:hover:bg-green-50 rounded-lg transition-colors"
                           >
                             <ThumbsUp className="w-5 h-5" />
                           </button>
@@ -491,9 +538,10 @@ export default function RoomClient({ id }: { id: string }) {
                         {!closed && (
                           <button
                             type="button"
+                            disabled={!hasJoined}
                             onClick={() => handleVote(restaurant.id, false)}
                             aria-label={`Downvote ${restaurant.name}`}
-                            className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                            className="p-2 text-gray-400 disabled:cursor-not-allowed disabled:opacity-50 enabled:hover:text-red-500 enabled:hover:bg-red-50 rounded-lg transition-colors"
                           >
                             <ThumbsDown className="w-5 h-5" />
                           </button>
