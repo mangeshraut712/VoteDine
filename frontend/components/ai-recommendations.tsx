@@ -46,9 +46,9 @@ export default function AIRecommendations({
         <Button
           variant="outline"
           size="sm"
-          onClick={onRequestNew}
-          disabled={isLoading}
-          className="rounded-lg"
+          onClick={isLoading ? undefined : onRequestNew}
+          aria-disabled={isLoading}
+          className="rounded-lg aria-disabled:opacity-50"
         >
           <RefreshCw className={`w-4 h-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
           Refresh
