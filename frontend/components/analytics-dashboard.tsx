@@ -248,20 +248,20 @@ export default function AnalyticsDashboard() {
             </div>
 
             <div className="h-64 flex items-end justify-between gap-2">
-              {votingTrends.map((trend, index) => {
+              {votingTrends.map((trend) => {
                 const height = barHeightPercent(trend.votes, maxVotes);
                 return (
                   <div key={trend.date} className="flex-1 flex flex-col items-center gap-2">
-                    <div
-                      className="w-full bg-primary rounded-t-lg hover:from-orange-600 hover:to-pink-600 transition-all cursor-pointer group relative"
-                      style={{
-                        height: `${height}%`,
-                        minHeight: "20px",
-                        animationDelay: `${index * 50}ms`,
-                      }}
-                    >
-                      <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                        {trend.votes} votes
+                    <div className="group relative flex h-56 w-full items-end">
+                      <div
+                        className="w-full rounded-t-lg bg-primary"
+                        style={{ height: `${height}%` }}
+                      />
+                      <div
+                        className="absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded bg-gray-900 px-2 py-1 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100"
+                        style={{ bottom: `${height}%` }}
+                      >
+                        {trend.votes} {trend.votes === 1 ? "vote" : "votes"}
                       </div>
                     </div>
                     <span className="text-xs text-gray-500 font-medium">
