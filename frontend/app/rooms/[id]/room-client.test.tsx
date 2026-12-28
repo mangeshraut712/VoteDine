@@ -370,6 +370,24 @@ describe("room socket errors", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  it.each(["Upvote", "Downvote"])("keeps the room live when a guest tries to %s", async (direction) => {
+    render(<RoomClient id="room-1" />);
+    const input = await screen.findByLabelText<HTMLInputElement>("Restaurant name");
+    act(() => socketHarness.emit("connect", {}));
+    await act(async () => { socketHarness.emit("room-joined", {}); });
+    fireEvent.change(input, { target: { value: "Draft cafe" } });
+    socketHarness.socket.emit.mockClear();
+    fireEvent.click(screen.getByLabelText(`${direction} Sunset Tacos`));
+
+    expect(socketHarness.socket.emit).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("Sign in to vote");
+    expect(screen.getByLabelText("Restaurant name")).toBe(input);
+    expect(input.value).toBe("Draft cafe");
+    act(() => socketHarness.emit("vote-updated", { restaurantId: 1, votes: 17 }));
+    expect(screen.getByText("17")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("keeps room actions disabled until membership is confirmed after each connection", async () => {
     render(<RoomClient id="room-1" />);
     const input = await screen.findByLabelText<HTMLInputElement>("Restaurant name");

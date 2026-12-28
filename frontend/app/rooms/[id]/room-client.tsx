@@ -317,7 +317,7 @@ export default function RoomClient({ id }: { id: string }) {
     }
     if (!socket || !hasJoined) return;
     if (!readAuthToken(sessionTokenStorage())) {
-      setError("Sign in to vote");
+      setSocketError({ roomId: id, message: "Sign in to vote" });
       return;
     }
     socket.emit("vote", {
