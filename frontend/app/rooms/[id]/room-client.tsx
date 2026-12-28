@@ -603,26 +603,32 @@ export default function RoomClient({ id }: { id: string }) {
 
 function RoomCode({ code }: { code: string }) {
   const [feedback, setFeedback] = useState("");
+  const pending = useRef(false);
+  const copying = feedback === "Copying…";
   useEffect(() => {
-    if (!feedback) return;
+    if (!feedback || copying) return;
     const timeout = setTimeout(() => setFeedback(""), 3000);
     return () => clearTimeout(timeout);
-  }, [feedback]);
+  }, [feedback, copying]);
 
   async function copyCode() {
-    setFeedback("");
+    if (pending.current) return;
+    pending.current = true;
+    setFeedback("Copying…");
     try {
       await navigator.clipboard.writeText(code);
       setFeedback("Copied");
     } catch {
       setFeedback("Select the code to copy it manually.");
+    } finally {
+      pending.current = false;
     }
   }
 
   return (
     <>
       <span className="select-all font-mono font-bold text-gray-900">{code}</span>
-      <button type="button" onClick={copyCode} className="text-gray-500 hover:text-gray-700" aria-label="Copy room code">
+      <button type="button" onClick={copyCode} aria-disabled={copying} className="text-gray-500 hover:text-gray-700" aria-label="Copy room code">
         {feedback === "Copied" ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
       </button>
       <span role="status" className="text-sm">{feedback}</span>

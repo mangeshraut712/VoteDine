@@ -528,6 +528,32 @@ describe("room socket errors", () => {
     expect(new Set(names).size).toBe(1);
   });
 
+  it.each([true, false])("allows one pending room code copy and a retry (success=%s)", async (success) => {
+    let settle!: () => void;
+    const pending = new Promise<void>((resolve, reject) => {
+      settle = success ? resolve : () => reject(new Error("Unavailable"));
+    });
+    const writeText = vi.fn().mockReturnValueOnce(pending).mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    try {
+      render(<RoomClient id="room-1" />);
+      const button = await screen.findByRole("button", { name: "Copy room code" });
+      button.focus();
+      fireEvent.click(button);
+      fireEvent.click(button);
+      expect(writeText).toHaveBeenCalledExactlyOnceWith("room-1");
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      expect(document.activeElement).toBe(button);
+      await act(async () => { settle(); });
+      expect(screen.getByText(success ? "Copied" : "Select the code to copy it manually.")).toBeTruthy();
+      fireEvent.click(button);
+      expect(await screen.findByText("Copied")).toBeTruthy();
+      expect(writeText).toHaveBeenCalledTimes(2);
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
   it("displays the invite code and recovers from denied clipboard access", async () => {
     const writeText = vi.fn().mockRejectedValueOnce(new Error("denied")).mockResolvedValueOnce(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
