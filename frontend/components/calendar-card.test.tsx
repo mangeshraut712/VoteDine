@@ -124,6 +124,43 @@ it("applies corrections to a visible dinner in the lookahead without revealing n
   expect(screen.getAllByRole("heading", { level: 4 })).toHaveLength(21);
 });
 
+it.each([false, true])("moves to the first new dinner unless focus left the calendar (away=%s)", async (away) => {
+  let release!: (response: Response) => void;
+  const pending = new Promise<Response>(resolve => { release = resolve; });
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({ events: events.slice(0, 11) }))
+    .mockReturnValueOnce(pending);
+  vi.stubGlobal("fetch", request);
+  render(<><CalendarCard /><button>Other</button></>);
+  const more = await screen.findByRole("button", { name: "Show more events" });
+  more.focus();
+  fireEvent.click(more);
+  fireEvent.click(more);
+  const other = screen.getByRole("button", { name: "Other" });
+  if (away) other.focus();
+  release(Response.json({ events: [events[9], ...events.slice(10)] }));
+  const first = await screen.findByRole("heading", { name: "Meal 11" });
+  expect(document.activeElement).toBe(away ? other : first);
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it("keeps Retry focused after failure and returns to the calendar if no new rows remain", async () => {
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({ events: events.slice(0, 11) }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ events: [] }));
+  vi.stubGlobal("fetch", request);
+  render(<CalendarCard />);
+  const more = await screen.findByRole("button", { name: "Show more events" });
+  more.focus();
+  fireEvent.click(more);
+  const retry = await screen.findByRole("button", { name: "Retry" });
+  expect(document.activeElement).toBe(retry);
+  fireEvent.click(retry);
+  await screen.findByText("10 events shown");
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Calendar" }));
+});
+
 it("stops at an exact page boundary without a link back to the calendar", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ events: events.slice(0, 10) })));
   render(<CalendarCard />);

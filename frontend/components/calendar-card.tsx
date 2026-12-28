@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Calendar, Clock, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { readAuthToken, sessionTokenStorage } from "@/lib/auth-client";
@@ -33,6 +33,21 @@ export default function CalendarCard() {
   const [next, setNext] = useState<UpcomingEvent>();
   const [page, setPage] = useState<{ offset: number; after?: UpcomingEvent }>({ offset: 0 });
 
+  const loadButton = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const calendarTitle = useRef<HTMLHeadingElement>(null);
+  const beforeLoad = useRef<Set<string> | null>(null);
+
+  useLayoutEffect(() => {
+    const previous = beforeLoad.current;
+    if (!previous) return;
+    beforeLoad.current = null;
+    if (document.activeElement !== document.body && document.activeElement !== loadButton.current) return;
+    const index = events.findIndex(event => !previous.has(event.id));
+    const heading = list.current?.querySelectorAll("h4")[index];
+    (heading ?? loadButton.current ?? calendarTitle.current)?.focus();
+  }, [events]);
+
   useEffect(() => {
     if (isDemoMode) return;
     let active = true;
@@ -52,6 +67,7 @@ export default function CalendarCard() {
           return;
         }
         for (const row of rows.slice(0, PAGE_SIZE)) displayedIds.current.add(row.id);
+        if (document.activeElement !== loadButton.current) beforeLoad.current = null;
         setEvents((previous) => {
           const byId = new Map(previous.map((event) => [event.id, event]));
           // The extra row may be a dinner already on screen that moved later.
@@ -75,6 +91,10 @@ export default function CalendarCard() {
   }, [page]);
 
   const loadPage = () => {
+    if (isLoading) return;
+    beforeLoad.current = document.activeElement === loadButton.current
+      ? new Set(events.map(event => event.id))
+      : null;
     setIsLoading(true);
     setLoadError(false);
     // Retain the offset for servers that do not yet understand the boundary.
@@ -110,14 +130,14 @@ export default function CalendarCard() {
             <Calendar className="w-5 h-5 text-blue-500" />
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-gray-900">Calendar</h3>
+            <h3 ref={calendarTitle} tabIndex={-1} className="text-lg font-semibold text-gray-900">Calendar</h3>
             <p className="text-sm text-gray-500">Upcoming dining events</p>
           </div>
         </div>
       </div>
 
       {/* Events List */}
-      <div className="space-y-3">
+      <div ref={list} className="space-y-3">
         {isDemoMode ? (
           <div className="text-center py-6 text-gray-500 text-sm">
             Calendar events are unavailable in the static demo.
@@ -134,7 +154,7 @@ export default function CalendarCard() {
               key={event.id}
               className="p-4 bg-gray-50 rounded-xl break-words"
             >
-              <h4 className="mb-2 flex flex-wrap items-center gap-2 font-medium text-gray-900">
+              <h4 tabIndex={-1} className="mb-2 flex flex-wrap items-center gap-2 font-medium text-gray-900">
                 <span className="min-w-0">{event.title}</span>{" "}
                 <EventStatus status={event.status} />
               </h4>
@@ -169,7 +189,7 @@ export default function CalendarCard() {
         {isLoading ? "Loading events" : events.length ? `${events.length} events shown` : ""}
       </p>
       {(next || loadError) && (
-        <Button variant="ghost" className="mt-4 w-full" disabled={isLoading} onClick={loadPage}>
+        <Button ref={loadButton} variant="ghost" className="mt-4 w-full aria-disabled:opacity-50" aria-disabled={isLoading} onClick={loadPage}>
           {isLoading ? "Loading events…" : loadError ? "Retry" : "Show more events"}
         </Button>
       )}
