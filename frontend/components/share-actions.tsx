@@ -2,7 +2,7 @@
 
 import { Share2, Copy, Twitter, Facebook, Mail, Link2, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 const shareOptions = [
   { icon: Twitter, label: "Twitter", color: "text-blue-400" },
@@ -12,11 +12,16 @@ const shareOptions = [
 ];
 
 export default function ShareActions() {
-  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copying" | "copied" | "failed">("idle");
+  const writePending = useRef(false);
+  const copying = copyStatus === "copying";
   const copied = copyStatus === "copied";
 
   const handleCopyLink = async () => {
-    setCopyStatus("idle");
+    // Two activations can happen before React renders the pending state.
+    if (writePending.current) return;
+    writePending.current = true;
+    setCopyStatus("copying");
     try {
       if (!navigator.clipboard?.writeText) {
         setCopyStatus("failed");
@@ -26,6 +31,8 @@ export default function ShareActions() {
       setCopyStatus("copied");
     } catch {
       setCopyStatus("failed");
+    } finally {
+      writePending.current = false;
     }
   };
 
@@ -65,8 +72,9 @@ export default function ShareActions() {
           <Button
             key={option.label}
             variant="outline"
+            aria-disabled={option.label === "Copy Link" && copying}
             onClick={() => handleShare(option.label)}
-            className="flex items-center justify-center gap-2 py-3 rounded-xl hover:bg-gray-50"
+            className="flex items-center justify-center gap-2 py-3 rounded-xl hover:bg-gray-50 aria-disabled:opacity-50"
           >
             {option.label === "Copy Link" && copied ? (
               <>
@@ -95,9 +103,10 @@ export default function ShareActions() {
         <Button
           size="sm"
           variant="ghost"
+          aria-disabled={copying}
           onClick={handleCopyLink}
           aria-label={copied ? "Link copied" : "Copy link"}
-          className="shrink-0"
+          className="shrink-0 aria-disabled:opacity-50"
         >
           {copied ? (
             <Check className="w-4 h-4 text-green-500" />
@@ -107,6 +116,7 @@ export default function ShareActions() {
         </Button>
       </div>
       <p role="status" className="mt-2 text-sm text-gray-600">
+        {copying && "Copying link…"}
         {copyStatus === "failed" && "Couldn't copy automatically. Copy the link manually from the field above."}
         {copyStatus === "copied" && <span className="sr-only">Link copied</span>}
       </p>

@@ -119,7 +119,7 @@ Group restaurant decisions with real-time voting, live updates, and restaurant d
 - **Trend Lines**: Visualize vote spikes across the week
 
 ### Social Sharing
-- **Share Links**: Invite friends with a single tap
+- **Share Links**: Both copy buttons wait for the current clipboard request to finish. If the browser denies access, retry or copy the displayed URL manually.
 - **Native Share**: Use device share sheets for faster invites
 
 ### Offline & Mobile
