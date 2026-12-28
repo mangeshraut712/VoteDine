@@ -21,6 +21,12 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContentInner,
+  DropdownMenuItemInner,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 
 const navLinks = [
@@ -46,6 +52,7 @@ export default function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
   const searchDismissal = useRef<number | undefined>(undefined);
   const [scrolled, setScrolled] = useState(false);
+  const languageTrigger = useRef<HTMLButtonElement>(null);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const pathname = usePathname();
@@ -64,7 +71,19 @@ export default function Header() {
   useEffect(() => {
     setMobileMenuOpen(false);
     setSearchOpen(false);
+    setLangMenuOpen(false);
   }, [pathname]);
+
+  // The menu is portalled outside the desktop controls. Dismiss it when they hide.
+  useEffect(() => {
+    const trigger = languageTrigger.current;
+    if (!langMenuOpen || !trigger) return;
+    const observer = new ResizeObserver(() => {
+      if (!trigger.getClientRects().length) setLangMenuOpen(false);
+    });
+    observer.observe(trigger);
+    return () => observer.disconnect();
+  }, [langMenuOpen]);
 
   useEffect(() => {
     const panel = menuPanel.current;
@@ -231,46 +250,34 @@ export default function Header() {
             </div>
 
             {/* Language Selector */}
-            <div className="relative">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setLangMenuOpen(!langMenuOpen)}
-                aria-haspopup="menu"
-                aria-expanded={langMenuOpen}
-                aria-label="Choose language"
-                className="flex items-center gap-1 text-gray-600 hover:text-gray-900"
-              >
-                <Globe className="w-4 h-4" />
-                <span className="text-sm font-medium">
-                  {locale.toUpperCase()}
-                </span>
-                <ChevronDown className="w-3 h-3" />
-              </Button>
-
-              {langMenuOpen && (
-                <div role="menu" className="absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2 animate-scale-in">
-                  {supportedLocales.map((code) => (
-                    <button
-                      key={code}
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setLocale(code);
-                        setLangMenuOpen(false);
-                      }}
-                      className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-50 transition-colors ${locale === code
-                          ? "text-orange-600 font-medium"
-                          : "text-gray-700"
-                        }`}
-                    >
-                      {localeNames[code]}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <DropdownMenu open={langMenuOpen} onOpenChange={setLangMenuOpen} modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  ref={languageTrigger}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Choose language"
+                  className="flex items-center gap-1 text-gray-600 hover:text-gray-900"
+                >
+                  <Globe className="w-4 h-4" />
+                  <span className="text-sm font-medium">{locale.toUpperCase()}</span>
+                  <ChevronDown className="w-3 h-3" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContentInner align="end" className="w-48">
+                {supportedLocales.map((code) => (
+                  <DropdownMenuItemInner
+                    key={code}
+                    onSelect={() => setLocale(code)}
+                    aria-current={locale === code ? "true" : undefined}
+                    className="focus:bg-orange-100 aria-[current=true]:font-semibold"
+                  >
+                    {localeNames[code]}
+                  </DropdownMenuItemInner>
+                ))}
+              </DropdownMenuContentInner>
+            </DropdownMenu>
 
             {/* Auth Buttons */}
             <InvitationLink href="/login">
