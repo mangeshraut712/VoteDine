@@ -58,10 +58,14 @@ for (const first of ['Copy Link', 'Copy link']) {
         const primary = page.getByRole('button', { name: 'Copy Link', exact: true });
         const quick = page.getByRole('button', { name: 'Copy link', exact: true });
         const status = page.getByRole('status');
-        await (first === 'Copy Link' ? primary : quick).click();
+        const trigger = first === 'Copy Link' ? primary : quick;
+        await trigger.focus();
+        await trigger.press('Enter');
         await expect(page.locator('body')).toHaveAttribute('data-first-url', page.url());
         const other = first === 'Copy Link' ? quick : primary;
-        await other.evaluate(button => (button as HTMLButtonElement).click());
+        await expect(trigger).toBeFocused();
+        await other.focus();
+        await other.press('Enter');
         expect(await page.locator('body').getAttribute('data-retry-url')).toBeNull();
         await expect(primary).toBeDisabled();
         await expect(quick).toBeDisabled();
@@ -71,8 +75,31 @@ for (const first of ['Copy Link', 'Copy link']) {
         await expect(page.getByRole('textbox', { name: 'Share URL' })).toHaveValue(page.url());
         await expect(primary).toBeEnabled();
         await expect(quick).toBeEnabled();
-        await other.click();
+        await expect(other).toBeFocused();
+        await other.press('Enter');
         await expect(page.locator('body')).toHaveAttribute('data-retry-url', page.url());
         await expect(status).toHaveText('Link copied');
     });
 }
+
+test('two activations in one task start only one clipboard write', async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: {
+                writeText: () => {
+                    const body = document.body;
+                    body.dataset.writes = String(Number(body.dataset.writes || 0) + 1);
+                    return new Promise<void>(() => {});
+                },
+            },
+        });
+    });
+    await page.goto('/share');
+    await page.getByRole('button', { name: 'Copy Link', exact: true }).evaluate(button => {
+        (button as HTMLButtonElement).click();
+        (button as HTMLButtonElement).click();
+    });
+    await expect(page.getByRole('status')).toHaveText('Copying link…');
+    expect(await page.locator('body').getAttribute('data-writes')).toBe('1');
+});
