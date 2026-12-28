@@ -19,6 +19,28 @@ describe("room create and join errors", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each(["room12345", "room123", "roo!1234", "ß123456"])(
+    "keeps the entire invalid code %s editable and accepts a correction",
+    async (value) => {
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ success: true })));
+      render(<RoomsPage />);
+      fireEvent.click(screen.getByRole("button", { name: "Join Room" }));
+      const field = screen.getByLabelText<HTMLInputElement>("Room Code");
+      expect(field.hasAttribute("maxlength")).toBe(false);
+      fireEvent.change(field, { target: { value } });
+      fireEvent.submit(field.closest("form")!);
+      expect(fetch).not.toHaveBeenCalled();
+      expect(field.value).toBe(value);
+      expect(screen.getByRole("alert").textContent).toContain("8");
+
+      fireEvent.change(field, { target: { value: " room1234 " } });
+      expect(screen.queryByRole("alert")).toBeNull();
+      fireEvent.submit(field.closest("form")!);
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/rooms/ROOM1234"));
+      expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/rooms/ROOM1234");
+    },
+  );
+
   it("prefills a valid invitation without submitting it", () => {
     window.history.replaceState(null, "", "/rooms/?code=abc12345");
     vi.stubGlobal("fetch", vi.fn());

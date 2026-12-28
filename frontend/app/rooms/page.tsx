@@ -75,10 +75,15 @@ function RoomForm({ invite }: { invite: string }) {
   const handleJoinRoom = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
-    const code = joinCode.trim().toUpperCase();
-    if (isLoading || !code) return;
+    if (isLoading || !joinCode.trim()) return;
     if (isDemoMode) {
       router.push(`/rooms/${DEMO_ROOM_ID}`);
+      return;
+    }
+    // Validate the entire entry before case conversion can expand characters.
+    const code = invitationCode(joinCode.trim());
+    if (!code) {
+      setError("Enter exactly 8 letters (A–Z) or numbers (0–9).");
       return;
     }
     setError(null);
@@ -202,8 +207,10 @@ function RoomForm({ invite }: { invite: string }) {
                   id="joinCode"
                   placeholder="Enter 8-character code"
                   value={joinCode}
-                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                  maxLength={8}
+                  onChange={(e) => {
+                    setJoinCode(e.target.value);
+                    setError(null);
+                  }}
                   className="h-12 rounded-xl border-gray-200 focus:border-orange-500 focus:ring-orange-500/20 font-mono text-center text-lg tracking-wider"
                   readOnly={isLoading}
                   required
@@ -211,7 +218,7 @@ function RoomForm({ invite }: { invite: string }) {
               </div>
               <Button
                 type="submit"
-                disabled={isLoading || (isDemoMode ? !joinCode.trim() : joinCode.length < 8)}
+                disabled={isLoading || !joinCode.trim()}
                 className="w-full h-12 bg-orange-500 hover:bg-orange-600 text-white font-medium rounded-xl"
               >
                 <ArrowRight className="w-5 h-5 mr-2" />
