@@ -44,6 +44,7 @@ export default function Header() {
   const menuToggle = useRef<HTMLButtonElement>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const searchDismissal = useRef<number | undefined>(undefined);
   const [scrolled, setScrolled] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -135,6 +136,10 @@ export default function Header() {
 
   const isActive = (href: string) => pathname === href;
 
+  useEffect(() => {
+    return () => window.clearTimeout(searchDismissal.current);
+  }, [searchOpen]);
+
   const submitSearch = (event: React.FormEvent) => {
     event.preventDefault();
     const query = searchQuery.trim();
@@ -203,7 +208,10 @@ export default function Header() {
                     onChange={(event) => setSearchQuery(event.target.value)}
                     className="w-44 2xl:w-64 pl-10 pr-4 py-2 rounded-lg border-gray-200 focus:border-orange-300"
                     autoFocus
-                    onBlur={() => setTimeout(() => setSearchOpen(false), 200)}
+                    onFocus={() => window.clearTimeout(searchDismissal.current)}
+                    onBlur={() => {
+                      searchDismissal.current = window.setTimeout(() => setSearchOpen(false), 200);
+                    }}
                   />
                   <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 </form>
