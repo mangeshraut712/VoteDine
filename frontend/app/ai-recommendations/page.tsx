@@ -17,11 +17,25 @@ interface Recommendation {
 }
 
 export default function AIRecommendationsPage() {
-  const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
+  const [recommendations, setList] = useState<Recommendation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const latestRecommendations = useRef(createLatestRequest());
 
+  const [pick, setPick] = useState<number | null>(null);
+  const pickedButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  function clearPick() {
+    (pickedButton.current ?? heading.current)?.focus();
+    setPick(null);
+  }
+
   const fetchRecommendations = async () => {
+    function setRecommendations(next: Recommendation[]) {
+      setList(next);
+      setPick((id) => next.some((item) => item.restaurantId === id) ? id : null);
+    }
+
     const request = latestRecommendations.current.begin();
     setIsLoading(true);
     try {
@@ -84,7 +98,6 @@ export default function AIRecommendationsPage() {
     fetchRecommendations();
   }, []);
 
-  const [pick, setPick] = useState<number | null>(null);
   const choice = recommendations.find((item) => item.restaurantId === pick);
 
   return (
@@ -93,7 +106,7 @@ export default function AIRecommendationsPage() {
         <div className="max-w-2xl mx-auto">
           {/* Header */}
           <div className="text-center mb-8">
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">
+            <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold text-gray-900 mb-2">
               AI Recommendations
             </h1>
             <p className="text-gray-500">
@@ -105,12 +118,14 @@ export default function AIRecommendationsPage() {
             {choice && (
               <p className="mb-4 border-y border-current p-3">
                 Your pick for this visit: <strong>{choice.name}</strong>. This choice stays on this page.
-                <button type="button" className="ml-2 underline" onClick={() => setPick(null)}>Clear</button>
+                <button type="button" className="ml-2 underline" onClick={clearPick}>Clear</button>
               </p>
             )}
           </div>
           <AIRecommendations
             recommendations={recommendations}
+            pickedId={pick}
+            pickedButton={pickedButton}
             onAcceptRecommendation={setPick}
             onRequestNew={fetchRecommendations}
             isLoading={isLoading}
