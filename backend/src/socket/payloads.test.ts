@@ -19,6 +19,13 @@ describe("socket payloads", () => {
     expect(addRestaurantPayloadSchema.safeParse({ roomId: "FRIDAY01" }).success).toBe(false);
   });
 
+  it.each(["a", "🍜"])("limits trimmed restaurant names to 100 code points (%s)", (character) => {
+    const name = character.repeat(100);
+    const parse = (value: string) => addRestaurantPayloadSchema.safeParse({ roomId: "FRIDAY01", name: value });
+    expect(parse(`  ${name}  `).success).toBe(true);
+    expect(parse(`${name}x`).success).toBe(false);
+  });
+
   it("rejects oversized voice audio", () => {
     expect(isAcceptableAudioPayload("a")).toBe(true);
     expect(isAcceptableAudioPayload("")).toBe(false);

@@ -76,6 +76,31 @@ describe("room socket errors", () => {
     vi.unstubAllEnvs();
   });
 
+  it.each(["a", "🍜"])("keeps an oversized suggestion editable until corrected (%s)", async (character) => {
+    render(<RoomClient id="room-1" />);
+    const input = await screen.findByLabelText<HTMLInputElement>("Restaurant name");
+    act(() => socketHarness.emit("connect", {}));
+    await act(async () => { socketHarness.emit("room-joined", {}); });
+    const add = screen.getByLabelText("Add restaurant");
+    const valid = character.repeat(100);
+    const draft = `  ${valid}x  `;
+    socketHarness.socket.emit.mockClear();
+    fireEvent.change(input, { target: { value: draft } });
+    fireEvent.click(add);
+    expect(socketHarness.socket.emit).not.toHaveBeenCalled();
+    expect(input.value).toBe(draft);
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("alert").textContent).toContain("100");
+
+    fireEvent.change(input, { target: { value: `  ${valid}  ` } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(add);
+    expect(socketHarness.socket.emit).toHaveBeenCalledWith("add-restaurant", {
+      roomId: "room-1", name: valid,
+    });
+    expect(input.value).toBe("");
+  });
+
   it("keeps closed results readable without live actions or a misleading join error", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
       ...roomPayload, data: { ...roomPayload.data, isActive: false },

@@ -76,6 +76,9 @@ export default function RoomClient({ id }: { id: string }) {
   const visibleSocketError = socketError?.roomId === id ? socketError.message : null;
 
   const [newRestaurant, setNewRestaurant] = useState("");
+  // Match addRestaurantPayloadSchema after trimming, including non-BMP names.
+  const restaurantName = newRestaurant.trim();
+  const nameTooLong = Array.from(restaurantName).length > 100;
 
   useEffect(() => {
     if (isDemoMode) {
@@ -325,7 +328,7 @@ export default function RoomClient({ id }: { id: string }) {
   };
 
   const addRestaurant = () => {
-    if (!newRestaurant.trim()) return;
+    if (!restaurantName || nameTooLong) return;
     if (isDemoMode) {
       setRoomState((prev) => {
         if (!prev) return prev;
@@ -335,7 +338,7 @@ export default function RoomClient({ id }: { id: string }) {
             ...prev.restaurants,
             {
               id: Date.now(),
-              name: newRestaurant.trim(),
+              name: restaurantName,
               cuisine: "Added in demo",
               votes: 0,
             },
@@ -348,7 +351,7 @@ export default function RoomClient({ id }: { id: string }) {
     if (!socket || !hasJoined) return;
     socket.emit("add-restaurant", {
       roomId: id,
-      name: newRestaurant.trim(),
+      name: restaurantName,
     });
     setNewRestaurant("");
   };
@@ -488,6 +491,8 @@ export default function RoomClient({ id }: { id: string }) {
                 <div className="flex gap-2 mb-6">
                   <Input
                     aria-label="Restaurant name"
+                    aria-invalid={nameTooLong}
+                    aria-describedby={nameTooLong ? "restaurant-name-error" : undefined}
                     placeholder="Add a restaurant..."
                     value={newRestaurant}
                     onChange={(e) => setNewRestaurant(e.target.value)}
@@ -498,11 +503,18 @@ export default function RoomClient({ id }: { id: string }) {
                     disabled={!hasJoined}
                     onClick={addRestaurant}
                     aria-label="Add restaurant"
+                    aria-disabled={nameTooLong || undefined}
                     className="h-12 px-6 bg-orange-500 hover:bg-orange-600 text-white rounded-xl"
                   >
                     <Plus className="w-5 h-5" />
                   </Button>
                 </div>
+              )}
+
+              {!closed && nameTooLong && (
+                <p id="restaurant-name-error" role="alert" className="mb-4 text-sm text-red-700">
+                  Use 100 characters or fewer for the restaurant name.
+                </p>
               )}
 
               {roomState.restaurants.length === 0 ? (
