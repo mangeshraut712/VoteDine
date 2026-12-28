@@ -1,0 +1,44 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import VoiceAssistant from "./voice-assistant";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function mount(prefixed = false) {
+  const session = {
+    start: vi.fn(),
+    stop: vi.fn(),
+    abort: prefixed ? undefined : vi.fn(),
+    onresult: null,
+    onerror: null,
+    onend: null as (() => void) | null,
+  };
+  vi.stubGlobal(prefixed ? "webkitSpeechRecognition" : "SpeechRecognition", function () {
+    return session;
+  });
+  const { unmount } = render(<VoiceAssistant />);
+  return { session, unmount };
+}
+
+it.each([false, true])("ends an active session and detaches listeners on unmount (prefixed=%s)", (prefixed) => {
+  const { session, unmount } = mount(prefixed);
+  fireEvent.click(screen.getByText("Start Listening"));
+  expect(session.start).toHaveBeenCalledOnce();
+  unmount();
+  expect(session.abort ?? session.stop).toHaveBeenCalledOnce();
+  expect(session).toMatchObject({ onresult: null, onerror: null, onend: null });
+});
+
+it.each(["idle", "manual", "ended"])("does not cancel a session twice (%s)", (state) => {
+  const { session, unmount } = mount();
+  if (state !== "idle") fireEvent.click(screen.getByText("Start Listening"));
+  if (state === "manual") fireEvent.click(screen.getByText("Stop Listening"));
+  if (state === "ended") act(() => session.onend?.());
+  unmount();
+  expect(session.stop).toHaveBeenCalledTimes(state === "manual" ? 1 : 0);
+  expect(session.abort).not.toHaveBeenCalled();
+});
