@@ -29,6 +29,7 @@ interface SpeechRecognitionInterface extends EventTarget {
   lang: string;
   start(): void;
   stop(): void;
+  abort?(): void;
   onresult: ((event: SpeechRecognitionEvent) => void) | null;
   onerror: ((event: Event) => void) | null;
   onend: (() => void) | null;
@@ -45,6 +46,7 @@ export default function VoiceAssistant() {
   const [supported, setSupported] = useState(true);
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState("");
+  const active = useRef(false);
   const recognitionRef = useRef<SpeechRecognitionInterface | null>(null);
 
   useEffect(() => {
@@ -71,20 +73,37 @@ export default function VoiceAssistant() {
       setTranscript(result.trim());
     };
 
-    recognition.onerror = () => setListening(false);
-    recognition.onend = () => setListening(false);
+    const finish = () => {
+      active.current = false;
+      setListening(false);
+    };
+    recognition.onerror = finish;
+    recognition.onend = finish;
 
     recognitionRef.current = recognition;
+    return () => {
+      recognitionRef.current = null;
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      if (!active.current) return;
+      active.current = false;
+      // Leaving the page should discard any pending transcript.
+      if (recognition.abort) recognition.abort();
+      else recognition.stop();
+    };
   }, []);
 
   const toggleListening = () => {
     if (!recognitionRef.current) return;
     if (listening) {
       recognitionRef.current.stop();
+      active.current = false;
       setListening(false);
     } else {
       setTranscript("");
       recognitionRef.current.start();
+      active.current = true;
       setListening(true);
     }
   };
