@@ -90,6 +90,7 @@ Group restaurant decisions with real-time voting, live updates, and restaurant d
 - **Instant Room Creation**: Generate unique room codes in seconds
 - **Guest Support**: Join without registration
 - **Room Preferences**: Set cuisine, price range, and location filters
+- **Room connection**: Vote and Add become available when the room confirms the join. During reconnects you can still read the totals and edit a restaurant name without submitting it. If the connection stays open but the join fails, use **Retry join** to keep your draft.
 - **Persistent Sessions**: Keep rooms active until closed. After the room reports that voting has closed, participants can still read the final totals without voting or adding restaurants. Results include votes and additions already in flight. Reconnecting refreshes those totals without rejoining the closed room.
 
 ### Restaurant Discovery
@@ -110,6 +111,7 @@ Group restaurant decisions with real-time voting, live updates, and restaurant d
 ### Calendar Integration
 - On the Calendar page, choose **Download calendar file (.ics)** under a scheduled or ongoing dinner. Import the file into Google Calendar, Apple Calendar or Outlook.
 - The file includes the dinner title, start and end times, and location when available. It is created locally and does not connect or sync an external account.
+- The calendar shows cancelled, completed and in-progress dinners with a status label beside the title.
 
 ### Analytics Dashboard
 - **Voting Insights**: Track top cuisines, active rooms, and vote momentum
@@ -244,6 +246,7 @@ The API is mounted under `/api` and documented in Swagger at `/docs`. Key routes
 - `GET /api/analytics/cuisines`
 - `GET /api/recommendations`
 - `GET /api/calendar/events`
+- `POST /api/calendar/events` accepts `startTime` and `endTime` with a UTC designator (`Z`) or a numeric offset such as `+05:30`. The end must be later than the start after both are converted to UTC.
 
 If a calendar page contains an incomplete event, a nonexistent date or a time without a zone (Z or numeric offset), the Calendar view keeps earlier pages visible. Choose **Retry** to request the same page again. Events without a location are supported.
 

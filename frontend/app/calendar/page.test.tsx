@@ -25,7 +25,9 @@ it("offers a local calendar file for the selected dinner with UTC times", async 
   render(<CalendarPage />);
   await screen.findByText("Dinner");
   const link = screen.getByRole("link", { name: /Download.*Dinner/ }) as HTMLAnchorElement;
-  expect(link.download).toMatch(/\.ics$/);
+  expect(link.download).toBe("votedine-abc.ics");
+  const lunch = screen.getByRole("link", { name: /Download.*Lunch/ }) as HTMLAnchorElement;
+  expect(lunch.download).toBe("votedine-other.ics");
   expect(link.href).toMatch(/^data:text\/calendar;charset=utf-8,/);
   const file = decodeURIComponent(link.href.slice(link.href.indexOf(",") + 1));
   expect(file).toContain("DTSTART:20300109T200000Z\r\nDTEND:20300109T210000Z");

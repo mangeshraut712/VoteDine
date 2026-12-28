@@ -7,6 +7,7 @@ export interface UpcomingEvent {
   startTime: string;
   endTime: string;
   location: string;
+  status?: "scheduled" | "in_progress" | "completed" | "cancelled";
 }
 
 const eventTime = iso.datetime({ offset: true });
