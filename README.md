@@ -249,7 +249,7 @@ The API is mounted under `/api` and documented in Swagger at `/docs`. Key routes
 - `GET /api/calendar/events` accepts `limit` and `offset`. **Show more events** sends the last displayed page boundary as `afterStart` and `afterId` together. These take precedence over the offset so earlier dinners ending between requests do not skip the next dinner.
 - `POST /api/calendar/events` accepts `startTime` and `endTime` with a UTC designator (`Z`) or a numeric offset such as `+05:30`. The end must be later than the start after both are converted to UTC.
 
-If a calendar page contains an incomplete event, a nonexistent date or a time without a zone (Z or numeric offset), the Calendar view keeps earlier pages visible. Choose **Retry** to request the same page again. Events without a location are supported.
+If a calendar page contains an incomplete event, a nonexistent date or a time without a zone (Z or numeric offset), the Calendar view keeps earlier pages visible. Choose **Retry** to request the same page again. The same retry is available if an update to a displayed dinner ends at or before its start. Its previous details and download are preserved. Events without a location are supported.
 
 The leaderboard and analytics overview rank restaurants by total votes, with lower restaurant IDs first for ties. The cuisine list ranks by restaurant count, then by cuisine name in ascending database order. Both tie rules apply before the result limit.
 

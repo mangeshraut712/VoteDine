@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Calendar, Clock, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { readAuthToken, sessionTokenStorage } from "@/lib/auth-client";
@@ -25,6 +25,7 @@ function EventStatus({ status }: { status: UpcomingEvent["status"] }) {
 }
 
 export default function CalendarCard() {
+  const displayedIds = useRef(new Set<string>());
   const [events, setEvents] = useState<UpcomingEvent[]>([]);
   const [isLoading, setIsLoading] = useState(!isDemoMode);
   const [loadError, setLoadError] = useState(false);
@@ -43,6 +44,14 @@ export default function CalendarCard() {
           limit: PAGE_SIZE + 1,
         });
         if (!active) return;
+        // A bad update must not replace a dinner and remove its download.
+        // Keep first-time rows visible as before, even when they cannot be exported.
+        if (rows.some(row => displayedIds.current.has(row.id) &&
+          Date.parse(row.endTime) <= Date.parse(row.startTime))) {
+          setLoadError(true);
+          return;
+        }
+        for (const row of rows.slice(0, PAGE_SIZE)) displayedIds.current.add(row.id);
         setEvents((previous) => {
           const byId = new Map(previous.map((event) => [event.id, event]));
           // The extra row may be a dinner already on screen that moved later.
