@@ -13,6 +13,14 @@ import { createLatestRequest } from "@/lib/latest-request";
 // counts UTF-16 code units, which would truncate some valid queries.
 const TERM_LIMIT = 100;
 
+function exceedsLimit(term: string) {
+  let count = 0;
+  for (const _point of term) {
+    if (++count > TERM_LIMIT) return true;
+  }
+  return false;
+}
+
 interface Restaurant {
   id: string;
   name: string;
@@ -29,10 +37,11 @@ interface Restaurant {
 function SearchResults() {
   const searchParams = useSearchParams();
   const query = searchParams.get("q")?.trim();
-  const tooLong = Array.from(query ?? "").length > TERM_LIMIT;
+  const tooLong = exceedsLimit(query ?? "");
   const [results, setResults] = useState<Restaurant[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const termInput = useRef<HTMLInputElement>(null);
   const latestSearch = useRef(createLatestRequest());
 
   useEffect(() => {
@@ -88,15 +97,30 @@ function SearchResults() {
         {query ? `Search results for "${query}"` : "Search Restaurants"}
       </h1>
 
-      <form role="search" method="get" className="restaurant-search">
+      <form role="search" method="get" className="restaurant-search"
+        onSubmit={(event) => {
+          const input = termInput.current;
+          if (!input) return;
+          const term = input.value.trim();
+          if (!term || exceedsLimit(term)) {
+            event.preventDefault();
+            input.setCustomValidity(term
+              ? `Shorten your search to ${TERM_LIMIT} Unicode code points or fewer.`
+              : "Enter a restaurant or cuisine.");
+            input.reportValidity();
+            return;
+          }
+          input.value = term;
+        }}>
         <label htmlFor="restaurant-term">Restaurant or cuisine</label>
         <div>
-          <input key={query} id="restaurant-term" name="q" type="search"
+          <input ref={termInput} key={query} id="restaurant-term" name="q" type="search"
+            onInput={(event) => event.currentTarget.setCustomValidity("")}
             defaultValue={query ?? ""} placeholder="Try tacos or Mexican" required aria-describedby="term-limit" />
           <button type="submit">Search</button>
         </div>
         <p id="term-limit" className="mt-2 text-sm text-gray-600">
-          Up to {TERM_LIMIT} characters, excluding leading and trailing spaces.
+          Up to {TERM_LIMIT} characters (Unicode code points), excluding leading and trailing spaces.
         </p>
       </form>
 

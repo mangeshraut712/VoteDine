@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SearchPage from "./page";
 
@@ -126,6 +126,23 @@ describe("restaurant search term limit", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+  });
+
+  it("blocks a long paste before navigation and accepts a corrected Unicode term", () => {
+    search.query = "";
+    render(<SearchPage />);
+    const input = screen.getByRole<HTMLInputElement>("searchbox");
+    const form = screen.getByRole("search");
+    const pasted = "a".repeat(50000);
+    fireEvent.input(input, { target: { value: pasted } });
+    expect(fireEvent.submit(form)).toBe(false);
+    expect(input.value).toBe(pasted);
+    expect(input.validationMessage).toContain("100");
+    const valid = "🍜".repeat(100);
+    fireEvent.input(input, { target: { value: " ".repeat(50000) + valid } });
+    expect(input.validity.valid).toBe(true);
+    expect(fireEvent.submit(form)).toBe(true);
+    expect(input.value).toBe(valid);
   });
 
   it.each(["a", "🍜"])("keeps an oversized %s query editable without sending it", async (unit) => {
