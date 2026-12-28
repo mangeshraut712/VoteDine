@@ -110,9 +110,9 @@ Group restaurant decisions with real-time voting, live updates, and restaurant d
 - **Live Transcripts**: See recognized commands in real time
 
 ### Calendar Integration
+- On the Calendar page, choose **Download calendar file (.ics)** under a scheduled or ongoing dinner. Import the file into Google Calendar, Apple Calendar or Outlook.
+- The file includes the dinner title, start and end times, and location when available. It is created locally and does not connect or sync an external account.
 - The calendar shows cancelled, completed and in-progress dinners with a status label beside the title.
-- **One-Click Add**: Export winning restaurants to Google, Apple, or Outlook calendars
-- **Event Templates**: Auto-fill time, location, and attendee notes
 
 ### Analytics Dashboard
 - **Voting Insights**: Track top cuisines, active rooms, and vote momentum
@@ -248,6 +248,8 @@ The API is mounted under `/api` and documented in Swagger at `/docs`. Key routes
 - `GET /api/recommendations`
 - `GET /api/calendar/events`
 - `POST /api/calendar/events` accepts `startTime` and `endTime` with a UTC designator (`Z`) or a numeric offset such as `+05:30`. The end must be later than the start after both are converted to UTC.
+
+If a calendar page contains an incomplete event, a nonexistent date or a time without a zone (Z or numeric offset), the Calendar view keeps earlier pages visible. Choose **Retry** to request the same page again. Events without a location are supported.
 
 The leaderboard and analytics overview rank restaurants by total votes, with lower restaurant IDs first for ties. The cuisine list ranks by restaurant count, then by cuisine name in ascending database order. Both tie rules apply before the result limit.
 

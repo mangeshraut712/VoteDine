@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Calendar, Clock, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { readAuthToken, sessionTokenStorage } from "@/lib/auth-client";
+import { calendarFile } from "@/lib/calendar-file";
 import { isDemoMode } from "@/lib/demo";
 import { fetchUpcomingEvents, type UpcomingEvent } from "@/lib/calendar-client";
 
@@ -44,8 +45,13 @@ export default function CalendarCard() {
         if (!active) return;
         setEvents((previous) => {
           const byId = new Map(previous.map((event) => [event.id, event]));
-          for (const event of rows.slice(0, PAGE_SIZE)) byId.set(event.id, event);
-          return Array.from(byId.values());
+          // The extra row may be a dinner already on screen that moved later.
+          // Apply its new details now, but keep unseen dinners on the next page.
+          rows.forEach((event, index) => {
+            if (index < PAGE_SIZE || byId.has(event.id)) byId.set(event.id, event);
+          });
+          // Updating a Map entry keeps its original position even after rescheduling.
+          return Array.from(byId.values()).sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
         });
         setHasMore(rows.length > PAGE_SIZE);
       } catch {
@@ -134,6 +140,7 @@ export default function CalendarCard() {
                   </div>
                 )}
               </div>
+              <CalendarDownload event={event} />
             </div>
           ))
         ) : loadError ? null : (
@@ -157,5 +164,19 @@ export default function CalendarCard() {
         </Button>
       )}
     </div>
+  );
+}
+
+function CalendarDownload({ event }: { event: UpcomingEvent }) {
+  const file = calendarFile(event);
+  if (!file) return null;
+  return (
+    <a
+      className="mt-3 inline-block text-sm font-medium text-blue-700 underline"
+      href={"data:text/calendar;charset=utf-8," + encodeURIComponent(file)}
+      download={`votedine-${event.id.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 100)}.ics`}
+    >
+      Download calendar file (.ics)<span className="sr-only"> for {event.title}</span>
+    </a>
   );
 }

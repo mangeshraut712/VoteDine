@@ -43,11 +43,71 @@ it("shows more than three events and retries a failed page without losing the li
   expect(screen.queryByRole("button", { name: "Show more events" })).toBeNull();
 });
 
+it("keeps the previous page until a rolled-over calendar date is corrected", async () => {
+  const bad = { ...events[10], startTime: "2030-02-29T17:00:00Z", endTime: "2030-03-01T18:00:00Z" };
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({ events: events.slice(0, 11) }))
+    .mockResolvedValueOnce(Response.json({ events: [bad] }))
+    .mockResolvedValueOnce(Response.json({ events: [events[10]] }));
+  vi.stubGlobal("fetch", request);
+  render(<CalendarCard />);
+  fireEvent.click(await screen.findByRole("button", { name: "Show more events" }));
+  await screen.findByRole("alert");
+  expect(screen.getByText("Meal 10")).toBeTruthy();
+  expect(screen.queryByText("Meal 11")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await screen.findByText("Meal 11");
+  expect(request.mock.calls.slice(1).map(([url]) => url)).toEqual([
+    "/api/calendar/events?limit=11&offset=10",
+    "/api/calendar/events?limit=11&offset=10",
+  ]);
+  expect(screen.getAllByRole("heading", { level: 4 })).toHaveLength(11);
+});
+
+it("moves a repeated dinner to its new start time without duplicating it", async () => {
+  const moved = { ...events[0], title: "Late dinner", startTime: "2030-01-10T15:00:00-05:00", endTime: "2030-01-10T21:00:00Z" };
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({ events: events.slice(0, 11) }))
+    .mockResolvedValueOnce(Response.json({ events: [...events.slice(11), moved] }));
+  vi.stubGlobal("fetch", request);
+  render(<CalendarCard />);
+  fireEvent.click(await screen.findByRole("button", { name: "Show more events" }));
+  await screen.findByText("Late dinner");
+  const headings = screen.getAllByRole("heading", { level: 4 });
+  expect(headings.at(-1)?.textContent?.trim()).toBe("Late dinner");
+  expect(screen.queryByText("Meal 1")).toBeNull();
+  expect(headings).toHaveLength(13);
+});
+
+it("applies corrections to a visible dinner in the lookahead without revealing new rows early", async () => {
+  const later = Array.from({ length: 10 }, (_, i) => ({ ...events[0], id: 'later-' + i, title: 'Later ' + i }));
+  const updated = { ...events[1], title: "Moved dinner", startTime: "2030-01-10T20:00:00Z", endTime: "2030-01-10T21:00:00Z" };
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({ events: events.slice(0, 11) }))
+    .mockResolvedValueOnce(Response.json({ events: [...later, updated] }))
+    .mockResolvedValueOnce(Response.json({ events: [updated, events[13]] }));
+  vi.stubGlobal("fetch", request);
+  render(<CalendarCard />);
+  const more = () => screen.getByRole("button", { name: "Show more events" });
+  await screen.findByText("Meal 10");
+  expect(screen.queryByText("Meal 11")).toBeNull();
+  fireEvent.click(more());
+  await screen.findByText("Later 9");
+  expect(screen.queryByText("Meal 2")).toBeNull();
+  expect(screen.getByText("Moved dinner")).toBeTruthy();
+  expect(screen.getAllByRole("heading", { level: 4 })).toHaveLength(20);
+  fireEvent.click(more());
+  await screen.findByText("Meal 14");
+  expect(screen.getAllByText("Moved dinner")).toHaveLength(1);
+  expect(screen.getAllByRole("heading", { level: 4 })).toHaveLength(21);
+});
+
 it("stops at an exact page boundary without a link back to the calendar", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ events: events.slice(0, 10) })));
   render(<CalendarCard />);
   await screen.findByText("Meal 10");
-  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.getAllByRole("link")).toHaveLength(10);
+  expect(document.querySelector('a[href="/calendar"]')).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
 });
 
