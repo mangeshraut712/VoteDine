@@ -24,9 +24,12 @@ export function isEventTime(value: unknown): value is string {
 export async function fetchUpcomingEvents(
   token: string | null,
   fetchImpl: typeof fetch = fetch,
-  page?: { limit: number; offset: number },
+  page?: { limit: number; offset: number; after?: Pick<UpcomingEvent, "startTime" | "id"> },
 ): Promise<UpcomingEvent[]> {
-  const query = page ? `?limit=${page.limit}&offset=${page.offset}` : "";
+  const boundary = page?.after
+    ? "&" + new URLSearchParams({ afterStart: page.after.startTime, afterId: page.after.id })
+    : "";
+  const query = page ? `?limit=${page.limit}&offset=${page.offset}${boundary}` : "";
   const response = await fetchImpl(apiUrl(`/api/calendar/events${query}`), {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });

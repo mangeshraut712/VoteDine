@@ -29,8 +29,8 @@ export default function CalendarCard() {
   const [isLoading, setIsLoading] = useState(!isDemoMode);
   const [loadError, setLoadError] = useState(false);
 
-  const [hasMore, setHasMore] = useState(false);
-  const [page, setPage] = useState({ offset: 0 });
+  const [next, setNext] = useState<UpcomingEvent>();
+  const [page, setPage] = useState<{ offset: number; after?: UpcomingEvent }>({ offset: 0 });
 
   useEffect(() => {
     if (isDemoMode) return;
@@ -39,7 +39,7 @@ export default function CalendarCard() {
       try {
         // Request one extra event to detect a full final page.
         const rows = await fetchUpcomingEvents(readAuthToken(sessionTokenStorage()), fetch, {
-          offset: page.offset,
+          ...page,
           limit: PAGE_SIZE + 1,
         });
         if (!active) return;
@@ -53,7 +53,7 @@ export default function CalendarCard() {
           // Updating a Map entry keeps its original position even after rescheduling.
           return Array.from(byId.values()).sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
         });
-        setHasMore(rows.length > PAGE_SIZE);
+        setNext(rows.length > PAGE_SIZE ? rows[PAGE_SIZE - 1] : undefined);
       } catch {
         if (active) setLoadError(true);
       } finally {
@@ -68,7 +68,8 @@ export default function CalendarCard() {
   const loadPage = () => {
     setIsLoading(true);
     setLoadError(false);
-    setPage({ offset: loadError ? page.offset : page.offset + PAGE_SIZE });
+    // Retain the offset for servers that do not yet understand the boundary.
+    setPage(loadError ? { ...page } : { offset: page.offset + PAGE_SIZE, after: next });
   };
 
   const formatEventDate = (dateStr: string) => {
@@ -158,7 +159,7 @@ export default function CalendarCard() {
       <p role="status" className="sr-only">
         {isLoading ? "Loading events" : events.length ? `${events.length} events shown` : ""}
       </p>
-      {(hasMore || loadError) && (
+      {(next || loadError) && (
         <Button variant="ghost" className="mt-4 w-full" disabled={isLoading} onClick={loadPage}>
           {isLoading ? "Loading events…" : loadError ? "Retry" : "Show more events"}
         </Button>

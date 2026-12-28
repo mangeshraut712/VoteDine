@@ -17,6 +17,8 @@ function mapEventStatus(status: string | null | undefined): CalendarEventStatus 
   return match ?? CalendarEventStatus.SCHEDULED;
 }
 
+type CalendarBoundary = Pick<CalendarEvent, 'startTime' | 'id'>;
+
 type CalendarEventRow = {
   id: string;
   title: string;
@@ -119,13 +121,19 @@ export class CalendarService {
   async getCalendarEvents(
     userId: number,
     startDate: Date,
-    endDate: Date
+    endDate: Date,
+    after?: CalendarBoundary
   ): Promise<CalendarEvent[]> {
     const dbEvents = await this.prisma.calendarEvent.findMany({
       where: {
         userId,
         startTime: { lt: endDate },
-        endTime: { gt: startDate }
+        endTime: { gt: startDate },
+        // Match orderBy even when the boundary row itself is no longer upcoming.
+        OR: after ? [
+          { startTime: { gt: after.startTime } },
+          { startTime: after.startTime, id: { gt: after.id } },
+        ] : undefined
       },
       orderBy: [{ startTime: 'asc' }, { id: 'asc' }]
     });
@@ -206,10 +214,10 @@ export class CalendarService {
     );
   }
 
-  async getUpcomingEvents(userId: number): Promise<CalendarEvent[]> {
+  async getUpcomingEvents(userId: number, after?: CalendarBoundary): Promise<CalendarEvent[]> {
     const now = new Date();
     const endDate = new Date(now.getTime() + 30 * 24 * 3600000); // 30 days
-    return this.getCalendarEvents(userId, now, endDate);
+    return this.getCalendarEvents(userId, now, endDate, after);
   }
 
   async getUserCalendarIntegration(_userId: number, _provider: CalendarProvider) {
