@@ -213,7 +213,9 @@ export async function calendarRoutes(fastify: FastifyInstance) {
         type: 'object',
         properties: {
           limit: { type: 'integer', minimum: 1, maximum: 100, default: 10 },
-          offset: { type: 'integer', minimum: 0, default: 0 }
+          offset: { type: 'integer', minimum: 0, default: 0 },
+          afterStart: { type: 'string', format: 'date-time' },
+          afterId: { type: 'string', minLength: 1 }
         }
       },
       response: {
@@ -247,8 +249,15 @@ export async function calendarRoutes(fastify: FastifyInstance) {
         return reply.code(401).send({ error: 'Authentication required' });
       }
 
-      const { limit, offset } = request.query as { limit: number; offset: number };
-      const events = await calendarService.getUpcomingEvents(userId);
+      const { limit, offset: requestedOffset, afterStart, afterId } = request.query as {
+        limit: number; offset: number; afterStart?: string; afterId?: string;
+      };
+      if ((afterStart === undefined) !== (afterId === undefined)) {
+        return reply.code(400).send({ error: 'Provide both afterStart and afterId' });
+      }
+      const after = afterStart && afterId ? { startTime: new Date(afterStart), id: afterId } : undefined;
+      const events = await calendarService.getUpcomingEvents(userId, after);
+      const offset = after ? 0 : requestedOffset;
 
       return reply.send({ events: events.slice(offset, offset + limit) });
     } catch (error) {

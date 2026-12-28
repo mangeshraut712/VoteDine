@@ -35,8 +35,8 @@ it("shows more than three events and retries a failed page without losing the li
   await screen.findByText("Meal 14");
   expect(request.mock.calls.map(([url]) => url)).toEqual([
     "/api/calendar/events?limit=11&offset=0",
-    "/api/calendar/events?limit=11&offset=10",
-    "/api/calendar/events?limit=11&offset=10",
+    "/api/calendar/events?limit=11&offset=10&afterStart=2030-01-10T17%3A00%3A00Z&afterId=9",
+    "/api/calendar/events?limit=11&offset=10&afterStart=2030-01-10T17%3A00%3A00Z&afterId=9",
   ]);
   expect(screen.getAllByRole("heading", { level: 4 })).toHaveLength(14);
   expect(screen.queryByRole("alert")).toBeNull();
@@ -58,8 +58,8 @@ it("keeps the previous page until a rolled-over calendar date is corrected", asy
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   await screen.findByText("Meal 11");
   expect(request.mock.calls.slice(1).map(([url]) => url)).toEqual([
-    "/api/calendar/events?limit=11&offset=10",
-    "/api/calendar/events?limit=11&offset=10",
+    "/api/calendar/events?limit=11&offset=10&afterStart=2030-01-10T17%3A00%3A00Z&afterId=9",
+    "/api/calendar/events?limit=11&offset=10&afterStart=2030-01-10T17%3A00%3A00Z&afterId=9",
   ]);
   expect(screen.getAllByRole("heading", { level: 4 })).toHaveLength(11);
 });
@@ -134,4 +134,22 @@ it("updates a dinner's status when the next page repeats its id", async () => {
   await screen.findByText("Meal 11");
   expect(screen.getByRole("heading", { name: "Meal 10 Cancelled" })).toBeTruthy();
   expect(screen.getAllByRole("heading", { level: 4 })).toHaveLength(11);
+});
+
+it.each([1, 2, 10])("keeps the next dinner when %i earlier dinners end", async (expired) => {
+  const rows = events.map((event, i) => ({ ...event, id: String(i).padStart(2, "0") }));
+  const request = vi.fn().mockResolvedValueOnce(Response.json({ events: rows.slice(0, 11) }))
+    .mockImplementation(async (url: string) => {
+      const query = new URL(url, "https://example.test").searchParams;
+      const remaining = rows.slice(expired);
+      const after = query.get("afterId");
+      const page = after ? remaining.filter(row => row.id > after) : remaining.slice(Number(query.get("offset")));
+      return Response.json({ events: page });
+    });
+  vi.stubGlobal("fetch", request);
+  render(<CalendarCard />);
+  fireEvent.click(await screen.findByRole("button", { name: "Show more events" }));
+  await screen.findByText("Meal 11");
+  expect(screen.getByText("Meal 14")).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
 });

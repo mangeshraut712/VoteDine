@@ -82,6 +82,31 @@ describe("route paging limits", () => {
     expect(page.statusCode).toBe(200);
     expect(page.json().events.map((event: { id: string }) => event.id)).toEqual(["e3"]);
 
+    // Prisma already filtered the earlier dinners. Do not skip them again.
+    calendarEvent.findMany.mockResolvedValueOnce(events.slice(10));
+    const boundary = new URLSearchParams({ afterStart: events[9].startTime.toISOString(), afterId: "e10" });
+    const next = await app.inject({
+      method: "GET",
+      url: "/events?limit=1&offset=10&" + boundary,
+      headers: { authorization: "Bearer valid" },
+    });
+    expect(next.json().events.map((event: { id: string }) => event.id)).toEqual(["e11"]);
+    expect(calendarEvent.findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        OR: [
+          { startTime: { gt: events[9].startTime } },
+          { startTime: events[9].startTime, id: { gt: "e10" } },
+        ],
+      }),
+    }));
+
+    const partial = await app.inject({
+      method: "GET",
+      url: "/events?afterId=e10",
+      headers: { authorization: "Bearer valid" },
+    });
+    expect(partial.statusCode).toBe(400);
+
     const bad = await app.inject({
       method: "GET",
       url: "/events?limit=0",
