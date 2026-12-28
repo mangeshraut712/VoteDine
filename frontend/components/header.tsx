@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { InvitationLink } from "@/components/invitation-link";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -39,6 +39,9 @@ const localeNames: Record<Locale, string> = {
 };
 
 export default function Header() {
+  const header = useRef<HTMLElement>(null);
+  const menuPanel = useRef<HTMLDivElement>(null);
+  const menuToggle = useRef<HTMLButtonElement>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -62,6 +65,74 @@ export default function Header() {
     setSearchOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    const panel = menuPanel.current;
+    if (!mobileMenuOpen || !panel) return;
+
+    // A menu that fits has no scroll range, so let the page take the wheel.
+    const updateContainment = () => {
+      panel.style.overscrollBehaviorY = panel.scrollHeight > panel.clientHeight ? "contain" : "auto";
+    };
+    const observer = new ResizeObserver(updateContainment);
+    observer.observe(panel);
+    if (panel.firstElementChild) observer.observe(panel.firstElementChild);
+    updateContainment();
+    return () => observer.disconnect();
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const toggle = menuToggle.current;
+    const bar = header.current;
+    if (!toggle || !bar) return;
+    // Follow the actual responsive layout, including changes to the CSS breakpoint.
+    let previousTop: number | undefined;
+    const fitMenu = () => {
+      if (!toggle.getClientRects().length) {
+        setMobileMenuOpen(false);
+        return;
+      }
+      // A preview banner can sit above the sticky header until the page scrolls.
+      const top = Math.max(0, bar.getBoundingClientRect().top);
+      if (top === previousTop) return;
+      previousTop = top;
+      bar.style.maxHeight = `calc(100dvh - ${top}px)`;
+    };
+    const layout = new ResizeObserver(fitMenu);
+    layout.observe(toggle);
+    if (bar.previousElementSibling) layout.observe(bar.previousElementSibling);
+    fitMenu();
+    window.addEventListener("scroll", fitMenu, { passive: true });
+    window.addEventListener("resize", fitMenu);
+    // WebKit can leave focus on the document after a pointer selects a language.
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
+      event.preventDefault();
+      setMobileMenuOpen(false);
+      menuToggle.current?.focus({ preventScroll: true });
+    };
+    const dismissOutside = (event: Event) => {
+      // Body focus can be temporary between pointerdown and click inside the menu.
+      if (event.type === "focusin" && event.target === document.body) return;
+      if (event.target instanceof Node && !header.current?.contains(event.target)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener("keydown", escape);
+    document.addEventListener("focusin", dismissOutside);
+    document.addEventListener("pointerdown", dismissOutside);
+    return () => {
+      layout.disconnect();
+      window.removeEventListener("scroll", fitMenu);
+      window.removeEventListener("resize", fitMenu);
+      bar.style.removeProperty("max-height");
+      document.removeEventListener("keydown", escape);
+      document.removeEventListener("focusin", dismissOutside);
+      document.removeEventListener("pointerdown", dismissOutside);
+    };
+  }, [mobileMenuOpen]);
+
   const isActive = (href: string) => pathname === href;
 
   const submitSearch = (event: React.FormEvent) => {
@@ -75,12 +146,13 @@ export default function Header() {
 
   return (
     <header
-      className={`sticky top-0 z-50 w-full transition-all duration-300 ${scrolled
+      ref={header}
+      className={`sticky top-0 z-50 flex w-full flex-col transition-[background-color,box-shadow] duration-300 ${scrolled
           ? "bg-white/95 backdrop-blur-md shadow-md"
           : "bg-white border-b border-gray-100"
         }`}
     >
-      <div className="container mx-auto px-4">
+      <div className="container mx-auto shrink-0 px-4">
         <div className="flex items-center justify-between h-16 md:h-20">
           {/* Logo */}
           <Link
@@ -96,7 +168,7 @@ export default function Header() {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav className="hidden xl:flex items-center gap-1">
             {navLinks.map((link) => {
               const Icon = link.icon;
               const active = isActive(link.href);
@@ -104,7 +176,7 @@ export default function Header() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${active
+                  className={`flex items-center gap-2 px-2 2xl:px-4 py-2 rounded-lg font-medium transition-all ${active
                       ? "bg-orange-50 text-orange-600"
                       : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                     }`}
@@ -117,7 +189,7 @@ export default function Header() {
           </nav>
 
           {/* Desktop Actions */}
-          <div className="hidden lg:flex items-center gap-3">
+          <div className="hidden xl:flex items-center gap-3">
             {/* Search */}
             <div className="relative">
               {searchOpen ? (
@@ -129,7 +201,7 @@ export default function Header() {
                     placeholder="Search restaurants..."
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
-                    className="w-64 pl-10 pr-4 py-2 rounded-lg border-gray-200 focus:border-orange-300"
+                    className="w-44 2xl:w-64 pl-10 pr-4 py-2 rounded-lg border-gray-200 focus:border-orange-300"
                     autoFocus
                     onBlur={() => setTimeout(() => setSearchOpen(false), 200)}
                   />
@@ -229,8 +301,12 @@ export default function Header() {
           {/* Mobile Menu Button */}
           <button
             type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-colors"
+            ref={menuToggle}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              setMobileMenuOpen(!mobileMenuOpen);
+            }}
+            className="xl:hidden p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-colors"
             aria-label="Toggle menu"
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-navigation"
@@ -246,7 +322,7 @@ export default function Header() {
 
       {/* Mobile Menu */}
       {mobileMenuOpen && (
-        <div id="mobile-navigation" className="lg:hidden border-t border-gray-100 bg-white animate-slide-up">
+        <div ref={menuPanel} id="mobile-navigation" className="min-h-0 overflow-y-auto xl:hidden border-t border-gray-100 bg-white animate-slide-up">
           <div className="container mx-auto px-4 py-4">
             <form onSubmit={submitSearch} className="mb-4" role="search">
               <div className="relative">
