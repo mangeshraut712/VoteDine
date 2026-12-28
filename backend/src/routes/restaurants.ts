@@ -29,6 +29,17 @@ interface YelpResponse {
   total: number;
 }
 
+// Search cards render the first address line and the remaining locality together.
+// The default search area is not evidence of a restaurant's address.
+function searchLocation(lines?: string[] | null) {
+  const [first, ...rest] = Array.isArray(lines) ? lines : [];
+  return {
+    address1: typeof first === "string" ? first.trim() || undefined : undefined,
+    city: rest.filter((line) => typeof line === "string" && line.trim())
+      .map((line) => line.trim()).join(", ") || undefined,
+  };
+}
+
 function queryNumber(schema: z.ZodNumber) {
   return z.preprocess((value) => {
     if (value === undefined || value === null || value === "") return undefined;
@@ -92,10 +103,7 @@ export async function restaurantRoutes(
             rating: business.rating,
             phone: business.phone,
             price: business.price,
-            location: {
-              address1: business.location?.display_address?.[0],
-              city: business.location?.display_address?.[1] || 'Philadelphia',
-            },
+            location: searchLocation(business.location?.display_address),
             categories: business.categories,
             coordinates: business.coordinates,
           }));
@@ -141,10 +149,7 @@ export async function restaurantRoutes(
           rating: r.rating,
           review_count: r.reviewCount,
           price: r.price,
-          location: {
-            address1: r.address?.split(',')[0],
-            city: r.address?.split(',')[1]?.trim() || 'Philadelphia',
-          },
+          location: searchLocation(r.address?.split(",")),
           categories: r.cuisine ? [{ title: r.cuisine }] : [],
           phone: r.phone,
           coordinates: {

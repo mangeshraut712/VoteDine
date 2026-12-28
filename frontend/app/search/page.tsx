@@ -9,14 +9,26 @@ import Image from "next/image";
 import { demoRestaurants, isDemoMode } from "@/lib/demo";
 import { createLatestRequest } from "@/lib/latest-request";
 
+// The search API counts Unicode code points after trimming. HTML maxLength
+// counts UTF-16 code units, which would truncate some valid queries.
+const TERM_LIMIT = 100;
+
+function exceedsLimit(term: string) {
+  let count = 0;
+  for (const _point of term) {
+    if (++count > TERM_LIMIT) return true;
+  }
+  return false;
+}
+
 interface Restaurant {
   id: string;
   name: string;
   image_url: string;
   rating?: number | null;
   location: {
-    address1: string;
-    city: string;
+    address1?: string;
+    city?: string;
   };
   categories: Array<{ title: string }>;
   price?: string | null;
@@ -25,15 +37,17 @@ interface Restaurant {
 function SearchResults() {
   const searchParams = useSearchParams();
   const query = searchParams.get("q")?.trim();
+  const tooLong = exceedsLimit(query ?? "");
   const [results, setResults] = useState<Restaurant[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const termInput = useRef<HTMLInputElement>(null);
   const latestSearch = useRef(createLatestRequest());
 
   useEffect(() => {
     const request = latestSearch.current.begin();
     setLoadError(false);
-    if (!query) {
+    if (!query || tooLong) {
       setResults([]);
       setIsLoading(false);
       return;
@@ -75,7 +89,7 @@ function SearchResults() {
       }
     };
     void search();
-  }, [query]);
+  }, [query, tooLong]);
 
   return (
     <div className="container mx-auto px-4 py-16">
@@ -83,16 +97,38 @@ function SearchResults() {
         {query ? `Search results for "${query}"` : "Search Restaurants"}
       </h1>
 
-      <form role="search" method="get" className="restaurant-search">
+      <form role="search" method="get" className="restaurant-search"
+        onSubmit={(event) => {
+          const input = termInput.current;
+          if (!input) return;
+          const term = input.value.trim();
+          if (!term || exceedsLimit(term)) {
+            event.preventDefault();
+            input.setCustomValidity(term
+              ? `Shorten your search to ${TERM_LIMIT} Unicode code points or fewer.`
+              : "Enter a restaurant or cuisine.");
+            input.reportValidity();
+            return;
+          }
+          input.value = term;
+        }}>
         <label htmlFor="restaurant-term">Restaurant or cuisine</label>
         <div>
-          <input key={query} id="restaurant-term" name="q" type="search"
-            defaultValue={query ?? ""} placeholder="Try tacos or Mexican" required maxLength={120} />
+          <input ref={termInput} key={query} id="restaurant-term" name="q" type="search"
+            onInput={(event) => event.currentTarget.setCustomValidity("")}
+            defaultValue={query ?? ""} placeholder="Try tacos or Mexican" required aria-describedby="term-limit" />
           <button type="submit">Search</button>
         </div>
+        <p id="term-limit" className="mt-2 text-sm text-gray-600">
+          Up to {TERM_LIMIT} characters (Unicode code points), excluding leading and trailing spaces.
+        </p>
       </form>
 
-      {isLoading ? (
+      {tooLong ? (
+        <p role="alert" className="text-center py-12 text-gray-700">
+          Shorten your search to {TERM_LIMIT} characters or fewer and try again.
+        </p>
+      ) : isLoading ? (
         <div className="text-center py-12">Searching...</div>
       ) : loadError ? (
         <div role="alert" className="text-center py-12 text-gray-700">
@@ -132,7 +168,7 @@ function SearchResults() {
                   </Badge>
                 </div>
               </div>
-              <CardContent className="p-4">
+              <CardContent className="p-4 [overflow-wrap:anywhere]">
                 <h3 className="text-lg font-bold mb-1">{restaurant.name}</h3>
                 <div className="flex items-center text-sm text-gray-500 mb-2">
                   <MapPin className="w-4 h-4 mr-1" />

@@ -240,7 +240,7 @@ The API is mounted under `/api` and documented in Swagger at `/docs`. Key routes
 - `POST /api/users/login`
 - `GET /api/rooms/:code`
 - `POST /api/rooms`
-- `GET /api/restaurants/search`
+- `GET /api/restaurants/search` accepts up to 100 Unicode code points in `term` after trimming surrounding whitespace. The search form keeps longer terms editable without navigating. In each result, `location.address1` and `location.city` are optional. Missing address parts are omitted, so a result without an address has `location: {}` even when the search area is Philadelphia.
 - `POST /api/votes`
 - `GET /api/votes/leaderboard`
 - `GET /api/analytics/overview`

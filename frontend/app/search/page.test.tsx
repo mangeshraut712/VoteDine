@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SearchPage from "./page";
 
@@ -120,4 +120,66 @@ describe("optional restaurant details", () => {
       expect(screen.queryByText(/^(Price|Rating) unavailable$/)).toBeNull();
     },
   );
+});
+
+describe("restaurant search term limit", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("blocks a long paste before navigation and accepts a corrected Unicode term", () => {
+    search.query = "";
+    render(<SearchPage />);
+    const input = screen.getByRole<HTMLInputElement>("searchbox");
+    const form = screen.getByRole("search");
+    const pasted = "a".repeat(50000);
+    fireEvent.input(input, { target: { value: pasted } });
+    expect(fireEvent.submit(form)).toBe(false);
+    expect(input.value).toBe(pasted);
+    expect(input.validationMessage).toContain("100");
+    const valid = "🍜".repeat(100);
+    fireEvent.input(input, { target: { value: " ".repeat(50000) + valid } });
+    expect(input.validity.valid).toBe(true);
+    expect(fireEvent.submit(form)).toBe(true);
+    expect(input.value).toBe(valid);
+  });
+
+  it.each(["a", "🍜"])("keeps an oversized %s query editable without sending it", async (unit) => {
+    search.query = unit.repeat(101);
+    const fetch = vi.fn().mockResolvedValue(Response.json({ data: [] }));
+    vi.stubGlobal("fetch", fetch);
+    const view = render(<SearchPage />);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("100 characters");
+    const input = screen.getByRole("searchbox", { name: "Restaurant or cuisine" });
+    expect((input as HTMLInputElement).value).toBe(search.query);
+    expect(input.hasAttribute("maxlength")).toBe(false);
+
+    search.query = " " + unit.repeat(100) + " ";
+    view.rerender(<SearchPage />);
+    await screen.findByText(/No restaurants found/);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining("term=" + encodeURIComponent(unit.repeat(100)) + "&"),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("retires a pending request when the next query is too long", async () => {
+    search.query = "tacos";
+    const fetch = vi.fn().mockReturnValue(new Promise(() => {}));
+    vi.stubGlobal("fetch", fetch);
+    const view = render(<SearchPage />);
+    search.query = "a".repeat(101);
+    view.rerender(<SearchPage />);
+    expect(fetch).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ signal: expect.objectContaining({ aborted: true }) }),
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Searching...")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("100 characters");
+  });
 });
