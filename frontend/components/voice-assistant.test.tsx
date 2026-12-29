@@ -42,3 +42,39 @@ it.each(["idle", "manual", "ended"])("does not cancel a session twice (%s)", (st
   expect(session.stop).toHaveBeenCalledTimes(state === "manual" ? 1 : 0);
   expect(session.abort).not.toHaveBeenCalled();
 });
+
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
+function speak(session: ReturnType<typeof mount>["session"], phrase: string, isFinal = true) {
+  const handle = session.onresult as ((event: unknown) => void) | null;
+  act(() => handle?.({ resultIndex: 0, results: [{ 0: { transcript: phrase }, isFinal }] }));
+}
+
+it.each([
+  ["Create a new room", "/rooms"],
+  ["Show analytics.", "/analytics"],
+  ["ADD TO CALENDAR!", "/calendar"],
+  ["Find fish & chips restaurants", "/search?q=fish%20%26%20chips"],
+])("routes a final command once: %s", (phrase, destination) => {
+  router.push.mockClear();
+  const { session } = mount();
+  fireEvent.click(screen.getByText("Start Listening"));
+  speak(session, phrase, false);
+  speak(session, "Don't show analytics");
+  expect(router.push).not.toHaveBeenCalled();
+  speak(session, phrase);
+  speak(session, phrase);
+  expect(router.push).toHaveBeenCalledOnce();
+  expect(router.push).toHaveBeenCalledWith(destination);
+  expect(session.stop).toHaveBeenCalledOnce();
+});
+
+it("ignores commands after manual stop", () => {
+  router.push.mockClear();
+  const { session } = mount();
+  fireEvent.click(screen.getByText("Start Listening"));
+  fireEvent.click(screen.getByText("Stop Listening"));
+  speak(session, "Show analytics");
+  expect(router.push).not.toHaveBeenCalled();
+});
