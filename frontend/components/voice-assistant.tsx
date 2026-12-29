@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Mic, MicOff, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface SpeechRecognitionEvent extends Event {
+  resultIndex: number;
   results: SpeechRecognitionResultList;
 }
 
@@ -42,7 +44,18 @@ const sampleCommands = [
   "Add to calendar",
 ];
 
+function commandDestination(transcript: string) {
+  const command = transcript.trim().replace(/[.!?]+$/, "").trim();
+  if (/^create a new room$/i.test(command)) return "/rooms";
+  if (/^show analytics$/i.test(command)) return "/analytics";
+  if (/^add to calendar$/i.test(command)) return "/calendar";
+
+  const term = /^find (.+) restaurants?$/i.exec(command)?.[1]?.trim();
+  if (term) return `/search?q=${encodeURIComponent(term)}`;
+}
+
 export default function VoiceAssistant() {
+  const router = useRouter();
   const [supported, setSupported] = useState(true);
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState("");
@@ -71,6 +84,20 @@ export default function VoiceAssistant() {
         .map((item) => item[0]?.transcript ?? "")
         .join(" ");
       setTranscript(result.trim());
+
+      // Continuous recognition repeats earlier results with each update.
+      if (!active.current) return;
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const item = event.results[i];
+        if (!item?.isFinal) continue;
+        const destination = commandDestination(item[0]?.transcript ?? "");
+        if (!destination) continue;
+        active.current = false;
+        setListening(false);
+        recognition.stop();
+        router.push(destination);
+        break;
+      }
     };
 
     const finish = () => {
@@ -92,7 +119,7 @@ export default function VoiceAssistant() {
       if (recognition.abort) recognition.abort();
       else recognition.stop();
     };
-  }, []);
+  }, [router]);
 
   const toggleListening = () => {
     if (!recognitionRef.current) return;

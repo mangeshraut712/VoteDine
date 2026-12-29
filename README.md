@@ -106,7 +106,7 @@ Group restaurant decisions with real-time voting, live updates, and restaurant d
 - **Pick a restaurant**: Refresh keeps your pick while the restaurant remains in the results. If it drops out or the refresh fails, choose again. Clear returns keyboard focus to the restaurant when its card is visible.
 
 ### Voice Commands
-- **Hands-Free Control**: Create rooms, search cuisines, and view analytics by voice
+- **Hands-Free Control**: Say “Create a new room” to open the creation form, “Find sushi restaurants” to search, “Show analytics” to view analytics, or “Add to calendar” to open the calendar. Room creation and calendar downloads still require confirmation.
 - **Live Transcripts**: See recognized commands in real time
 
 ### Calendar Integration
