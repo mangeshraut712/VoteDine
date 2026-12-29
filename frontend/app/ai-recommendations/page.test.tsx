@@ -30,32 +30,34 @@ describe("AI recommendation choices", () => {
     json: async () => ({ success: true, data: { recommendations } }),
   });
 
-  it("drops the previous picks when a refresh responds with an error", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(results(ramen))
-        .mockResolvedValueOnce({ ok: false, status: 500 }),
-    );
-
-    render(<AIRecommendationsPage />);
-    expect(await screen.findByText("Harbor Ramen")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-
-    await waitFor(() => {
-      expect(screen.queryByText("Harbor Ramen")).toBeNull();
-      expect(
-        screen.getByText(
-          "No recommendations yet. Click refresh to get AI picks!",
-        ),
-      ).toBeTruthy();
-    });
-  });
+  it.each([{ ok: false, status: 500 }, { ok: true, json: async () => ({ success: false }) }])(
+    "keeps the previous choice on error and respects Clear on retry",
+    async (failure) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn()
+          .mockResolvedValueOnce(results(ramen))
+          .mockResolvedValueOnce(failure)
+          .mockResolvedValueOnce(results(ramen)),
+      );
+      render(<AIRecommendationsPage />);
+      fireEvent.click(await screen.findByRole("button", { name: "Pick Harbor Ramen" }));
+      const refresh = screen.getByRole("button", { name: "Refresh" });
+      fireEvent.click(refresh);
+      expect((await screen.findByRole("alert")).textContent).toContain("previous picks");
+      expect(screen.getByText(/Your pick/)).toBeTruthy();
+      const pick = screen.getByRole("button", { name: "Pick Harbor Ramen" });
+      expect(pick.getAttribute("aria-current")).toBe("true");
+      fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+      fireEvent.click(refresh);
+      await screen.findByRole("heading", { name: ramen.name });
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.queryByText(/Your pick/)).toBeNull();
+    },
+  );
 
   it.each([
-    ["failed", { ok: false }],
+    ["successful empty", results()],
     ["changed", results(tacos)],
   ] as const)(
     "does not revive a removed choice after a %s refresh",

@@ -19,6 +19,7 @@ interface Recommendation {
 export default function AIRecommendationsPage() {
   const [recommendations, setList] = useState<Recommendation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const latestRecommendations = useRef(createLatestRequest());
 
   const [pick, setPick] = useState<number | null>(null);
@@ -38,6 +39,7 @@ export default function AIRecommendationsPage() {
 
     const request = latestRecommendations.current.begin();
     setIsLoading(true);
+    setLoadFailed(false);
     try {
       if (isDemoMode) {
         if (!request.isCurrent()) return;
@@ -49,12 +51,12 @@ export default function AIRecommendationsPage() {
       });
       if (!request.isCurrent()) return;
       if (!response.ok) {
-        setRecommendations([]);
+        setLoadFailed(true);
         return;
       }
       const data = await response.json();
       if (!request.isCurrent()) return;
-      if (data.success && data.data.recommendations) {
+      if (data.success && Array.isArray(data.data?.recommendations)) {
         const mapped = data.data.recommendations.flatMap(
             (item: {
               id: string;
@@ -84,11 +86,11 @@ export default function AIRecommendationsPage() {
         setRecommendations(mapped);
         return;
       }
-      setRecommendations([]);
+      setLoadFailed(true);
     } catch (error) {
       if (!request.isCurrent() || request.signal.aborted) return;
       console.error("Failed to fetch recommendations:", error);
-      setRecommendations(isDemoMode ? demoRecommendations : []);
+      setLoadFailed(true);
     } finally {
       if (request.isCurrent()) setIsLoading(false);
     }
@@ -129,6 +131,7 @@ export default function AIRecommendationsPage() {
             onAcceptRecommendation={setPick}
             onRequestNew={fetchRecommendations}
             isLoading={isLoading}
+            loadFailed={loadFailed}
           />
         </div>
       </div>
