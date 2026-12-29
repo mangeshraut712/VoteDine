@@ -28,9 +28,11 @@ for (const [width, height] of [[844, 360], [390, 640], [320, 360]] as const) {
     await expect(panel).toHaveCSS("overscroll-behavior-y", "contain");
     const pageTop = await page.evaluate(() => window.scrollY);
     await panel.hover();
-    // Firefox can cap a wheel event at less than one viewport.
-    await page.mouse.wheel(0, 1600);
-    await page.mouse.wheel(0, 1600);
+    // Firefox caps each wheel event relative to the available panel height.
+    await expect.poll(async () => {
+      await page.mouse.wheel(0, 1600);
+      return panel.evaluate(menu => menu.scrollHeight - menu.clientHeight - menu.scrollTop);
+    }).toBeLessThanOrEqual(1);
     await expect.poll(() => last.evaluate(button => {
       const rect = button.getBoundingClientRect();
       return button.contains(document.elementFromPoint(
