@@ -86,7 +86,7 @@ export const demoRestaurants = [
     image_url: "",
     rating: 4.5,
     location: { address1: "88 Pine Ave", city: "Philadelphia" },
-    categories: [{ title: "Ramen" }],
+    categories: [{ title: "Ramen" }, { title: "Japanese" }],
     price: "$$",
   },
   {
@@ -95,7 +95,7 @@ export const demoRestaurants = [
     image_url: "",
     rating: 4.4,
     location: { address1: "401 Walnut St", city: "Philadelphia" },
-    categories: [{ title: "Salads" }],
+    categories: [{ title: "Salads" }, { title: "Healthy" }],
     price: "$",
   },
 ];
