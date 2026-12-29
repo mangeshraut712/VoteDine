@@ -135,7 +135,7 @@ export async function recommendationRoutes(
           recommendations: ranked,
           request: input,
           message: input.location
-            ? `VoteDine AI tuned the picks near ${input.location}.`
+            ? "Location was not used to filter or rank these picks."
             : "VoteDine AI tuned the picks to your vibe.",
         },
       });
