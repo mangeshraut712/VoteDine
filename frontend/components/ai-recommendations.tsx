@@ -14,22 +14,30 @@ interface AIRecommendation {
 }
 
 interface AIRecommendationsProps {
-  recommendations: AIRecommendation[];
+  recommendations: AIRecommendation[] | null;
   pickedId: number | null;
   pickedButton: Ref<HTMLButtonElement>;
   onAcceptRecommendation: (restaurantId: number) => void;
   onRequestNew: () => void;
   isLoading?: boolean;
+  loadFailed: boolean;
 }
 
 export default function AIRecommendations({
-  recommendations,
+  recommendations: lastResult,
   pickedId,
   pickedButton,
   onAcceptRecommendation,
   onRequestNew,
   isLoading = false,
+  loadFailed,
 }: AIRecommendationsProps) {
+  const recommendations = lastResult ?? [];
+  const errorMessage = lastResult === null
+    ? "Could not load recommendations."
+    : recommendations.length
+      ? "Could not update recommendations. Showing previous picks."
+      : "Could not update recommendations.";
   return (
     <div className="bg-white border border-gray-100 rounded-2xl p-4 sm:p-6">
       {/* Header */}
@@ -55,6 +63,12 @@ export default function AIRecommendations({
         </Button>
       </div>
 
+      {loadFailed && (
+        <p role="alert" className="mb-4 text-sm text-red-700">
+          {errorMessage} Select Refresh to retry.
+        </p>
+      )}
+
       {/* Recommendations List */}
       <div className="space-y-4">
         {isLoading ? (
@@ -66,7 +80,7 @@ export default function AIRecommendations({
               </div>
             ))}
           </div>
-        ) : recommendations.length === 0 ? (
+        ) : recommendations.length === 0 && !loadFailed ? (
           <div className="text-center py-8 text-gray-500">
             <Sparkles className="w-12 h-12 mx-auto mb-3 text-gray-300" />
             <p>No recommendations yet. Click refresh to get AI picks!</p>
