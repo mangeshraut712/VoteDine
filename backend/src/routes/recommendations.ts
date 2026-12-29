@@ -69,14 +69,6 @@ function scoreRecommendation(item: Recommendation, input: z.infer<typeof recomme
     insights.push(`Cuisine match: ${item.cuisine}`);
   }
 
-  if (input.dietary && input.dietary.length > 0) {
-    const matches = input.dietary.filter((tag) => item.tags.includes(tag));
-    if (matches.length > 0) {
-      score += matches.length;
-      insights.push(`Supports ${matches.join(", ")}`);
-    }
-  }
-
   if (input.groupSize && input.groupSize >= 6 && item.vibe !== "quick") {
     score += 1;
     insights.push("Works well for larger groups");
@@ -101,7 +93,7 @@ export async function recommendationRoutes(
 
       const ranked = dbRestaurants
         .map((r) => {
-          // Simulate AI vibe and tags for database restaurants if not present
+          // Simulate AI vibe for database restaurants if not present
           const item: Recommendation = {
             id: r.id.toString(),
             name: r.name,
@@ -110,7 +102,8 @@ export async function recommendationRoutes(
             vibe: (r.cuisine?.toLowerCase().includes("bistro") ? "celebrate" :
               r.cuisine?.toLowerCase().includes("mediterranean") ? "healthy" :
                 r.cuisine?.toLowerCase().includes("fusion") ? "adventurous" : "cozy") as Recommendation["vibe"],
-            tags: (r.cuisine?.toLowerCase().includes("mediterranean") ? ["vegetarian", "gluten-free"] : []) as Recommendation["tags"],
+            // Restaurant records have no verified dietary data. Cuisine cannot establish it.
+            tags: [],
             bestFor: ["lunch", "dinner"],
             description: r.rating != null
               ? `A highly rated ${r.cuisine || "Mixed"} restaurant with ${r.rating} stars.`
