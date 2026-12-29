@@ -109,7 +109,7 @@ test("the account and room controls fit when search is expanded on a laptop", as
   await header.getByRole("button", { name: "Search restaurants" }).click();
   await expect(header.getByRole("searchbox")).toBeVisible();
   await expect(header.getByRole("link", { name: "Account" })).toBeInViewport({ ratio: 0.99 });
-  await expect(header.getByRole("button", { name: "Create Room" })).toBeInViewport({ ratio: 0.99 });
+  await expect(header.getByRole("link", { name: "Create Room" })).toBeInViewport({ ratio: 0.99 });
 
   await page.setViewportSize({ width: 1100, height: 768 });
   const toggle = page.getByRole("button", { name: "Toggle menu" });

@@ -280,37 +280,28 @@ export default function Header() {
             </DropdownMenu>
 
             {/* Auth Buttons */}
-            <InvitationLink href="/login">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-gray-600 hover:text-gray-900"
-              >
+            <Button asChild variant="ghost" size="sm" className="text-gray-600 hover:text-gray-900">
+              <InvitationLink href="/login">
                 <LogIn className="w-4 h-4 mr-2" />
                 Sign In
-              </Button>
-            </InvitationLink>
+              </InvitationLink>
+            </Button>
 
-            <Link href="/rooms">
-              <Button
-                size="sm"
-                className="bg-primary hover:bg-primary/90 text-white font-semibold shadow-md hover:shadow-lg interactive-scale"
-              >
-                Create Room
-              </Button>
-            </Link>
+            <Button
+              asChild
+              size="sm"
+              className="bg-primary hover:bg-primary/90 text-white font-semibold shadow-md hover:shadow-lg interactive-scale"
+            >
+              <Link href="/rooms">Create Room</Link>
+            </Button>
 
-            <InvitationLink href="/login" aria-label="Account">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-10 h-10 rounded-full p-0"
-              >
-                <div className="w-8 h-8 bg-gradient-to-br from-gray-200 to-gray-300 rounded-full flex items-center justify-center">
+            <Button asChild variant="ghost" size="sm" className="w-10 h-10 rounded-full p-0">
+              <InvitationLink href="/login" aria-label="Account">
+                <span className="w-8 h-8 bg-gradient-to-br from-gray-200 to-gray-300 rounded-full flex items-center justify-center">
                   <User className="w-4 h-4 text-gray-600" />
-                </div>
-              </Button>
-            </InvitationLink>
+                </span>
+              </InvitationLink>
+            </Button>
           </div>
 
           {/* Mobile Menu Button */}
@@ -377,24 +368,19 @@ export default function Header() {
 
             {/* Mobile Actions */}
             <div className="space-y-2 pt-4 border-t border-gray-100">
-              <InvitationLink href="/login" className="block">
-                <Button
-                  variant="outline"
-                  className="w-full justify-center"
-                  size="lg"
-                >
+              <Button asChild variant="outline" size="lg" className="w-full justify-center">
+                <InvitationLink href="/login">
                   <LogIn className="w-4 h-4 mr-2" />
                   Sign In
-                </Button>
-              </InvitationLink>
-              <Link href="/rooms" className="block">
-                <Button
-                  className="w-full justify-center bg-primary hover:bg-primary/90 text-white font-semibold"
-                  size="lg"
-                >
-                  Create Room
-                </Button>
-              </Link>
+                </InvitationLink>
+              </Button>
+              <Button
+                asChild
+                className="w-full justify-center bg-primary hover:bg-primary/90 text-white font-semibold"
+                size="lg"
+              >
+                <Link href="/rooms">Create Room</Link>
+              </Button>
             </div>
 
             {/* Mobile Language Selector */}
