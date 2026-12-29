@@ -174,9 +174,9 @@ export default function VoiceAssistant() {
       {/* Transcript Display */}
       <div className="p-4 bg-gray-50 rounded-xl mb-4 min-h-[60px] flex items-center" aria-live="polite">
         {transcript ? (
-          <div className="flex items-center gap-2">
-            <Volume2 className="w-4 h-4 text-orange-500" />
-            <span className="text-gray-700">"{transcript}"</span>
+          <div className="flex min-w-0 items-center gap-2">
+            <Volume2 className="w-4 h-4 shrink-0 text-orange-500" />
+            <span className="min-w-0 [overflow-wrap:anywhere] text-gray-700">"{transcript}"</span>
           </div>
         ) : (
           <span className="text-gray-400 text-sm">
