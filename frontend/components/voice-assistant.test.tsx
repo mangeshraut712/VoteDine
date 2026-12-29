@@ -24,6 +24,20 @@ function mount(prefixed = false) {
   return { session, unmount };
 }
 
+it.each(["not-allowed", "service-not-allowed"])("explains %s and clears the alert on retry", (error) => {
+  const { session } = mount();
+  fireEvent.click(screen.getByText("Start Listening"));
+  const fail = session.onerror as ((event: unknown) => void) | null;
+  act(() => {
+    fail?.({ error });
+    session.onend?.();
+  });
+  expect(screen.getByRole("alert").textContent).toMatch(/microphone/i);
+  fireEvent.click(screen.getByText("Start Listening"));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(session.start).toHaveBeenCalledTimes(2);
+});
+
 it.each([false, true])("ends an active session and detaches listeners on unmount (prefixed=%s)", (prefixed) => {
   const { session, unmount } = mount(prefixed);
   fireEvent.click(screen.getByText("Start Listening"));
