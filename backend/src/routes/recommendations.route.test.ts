@@ -45,4 +45,15 @@ describe("recommendations from the database", () => {
     const [pick] = response.json().data.recommendations;
     expect(pick.description).toBe("A highly rated Bistro restaurant with 4.6 stars.");
   });
+
+  it("does not claim that unfiltered picks are nearby", async () => {
+    const row = { id: 4, name: "Cafe", address: "Philadelphia", cuisine: "Thai", rating: 4 };
+    const local = (await recommend(row, "/?cuisine=Thai")).json().data;
+    const away = (await recommend(row, "/?cuisine=Thai&location=Tokyo")).json().data;
+    expect(away.request.location).toBe("Tokyo");
+    expect(away.recommendations).toEqual(local.recommendations);
+    expect(away.message).toContain("Location was not used");
+    expect(away.message).not.toContain("Tokyo");
+    expect(local.message).not.toContain("Location");
+  });
 });
