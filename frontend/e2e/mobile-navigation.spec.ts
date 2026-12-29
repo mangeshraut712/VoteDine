@@ -28,7 +28,11 @@ for (const [width, height] of [[844, 360], [390, 640], [320, 360]] as const) {
     await expect(panel).toHaveCSS("overscroll-behavior-y", "contain");
     const pageTop = await page.evaluate(() => window.scrollY);
     await panel.hover();
-    await page.mouse.wheel(0, 1600);
+    // Firefox caps each wheel event relative to the available panel height.
+    await expect.poll(async () => {
+      await page.mouse.wheel(0, 1600);
+      return panel.evaluate(menu => menu.scrollHeight - menu.clientHeight - menu.scrollTop);
+    }).toBeLessThanOrEqual(1);
     await expect.poll(() => last.evaluate(button => {
       const rect = button.getBoundingClientRect();
       return button.contains(document.elementFromPoint(
@@ -65,6 +69,10 @@ test("moving focus to the page dismisses the open menu", async ({ page }) => {
   const toggle = page.getByRole("button", { name: "Toggle menu" });
   await toggle.press("Enter");
   await page.keyboard.press("Tab");
+  // Firefox puts the scrollable region itself in the tab order.
+  if (await page.locator("#mobile-navigation").evaluate(panel => panel === document.activeElement)) {
+    await page.keyboard.press("Tab");
+  }
   await expect(page.locator("#mobile-navigation input")).toBeFocused();
   const language = page.getByRole("main").getByRole("button", { name: /Español.*Spanish/ });
   await language.focus();
