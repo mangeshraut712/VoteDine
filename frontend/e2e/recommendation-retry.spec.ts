@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test.use({ serviceWorkers: "block" });
 
 for (const failure of ["503", "offline", "invalid response"]) {
-  test(`preserves the last pick after ${failure} until a successful refresh`, async ({ page }) => {
+  test(`keeps the pick after ${failure} and clears it on an empty retry`, async ({ page }) => {
     let calls = 0;
     await page.route("**/api/recommendations", route => {
       calls++;
@@ -42,4 +42,25 @@ test("an initial failure offers a retry without claiming there are no picks", as
   await expect(main.getByRole("alert")).toContainText("Refresh");
   await expect(main.getByText(/No recommendations yet/)).toHaveCount(0);
   await expect(main.getByRole("button", { name: "Refresh" })).toBeEnabled();
+});
+
+test("retrying with the same restaurant keeps the choice selected", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/api/recommendations", route => {
+    if (++calls === 2) return route.fulfill({ status: 503 });
+    const recommendations = [{ id: "1", name: "Cafe A", confidence: 0.8, insights: [] }];
+    return route.fulfill({ json: { success: true, data: { recommendations } } });
+  });
+  await page.goto("/ai-recommendations/");
+  const main = page.getByRole("main");
+  const pick = main.getByRole("button", { name: "Pick Cafe A" });
+  await pick.click();
+  const refresh = main.getByRole("button", { name: "Refresh" });
+  await refresh.press("Enter");
+  await expect(main.getByRole("alert")).toBeVisible();
+  await refresh.press("Enter");
+  await expect(pick).toHaveAttribute("aria-current", "true");
+  await expect(main.getByRole("alert")).toHaveCount(0);
+  await expect(main.getByRole("status")).toContainText("Cafe A");
+  expect(calls).toBe(3);
 });

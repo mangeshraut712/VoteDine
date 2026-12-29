@@ -17,7 +17,7 @@ interface Recommendation {
 }
 
 export default function AIRecommendationsPage() {
-  const [recommendations, setList] = useState<Recommendation[]>([]);
+  const [recommendations, setList] = useState<Recommendation[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const latestRecommendations = useRef(createLatestRequest());
@@ -100,7 +100,7 @@ export default function AIRecommendationsPage() {
     fetchRecommendations();
   }, []);
 
-  const choice = recommendations.find((item) => item.restaurantId === pick);
+  const choice = recommendations?.find((item) => item.restaurantId === pick);
 
   return (
     <div className="min-h-screen bg-background pt-24 pb-16">

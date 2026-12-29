@@ -30,6 +30,16 @@ describe("AI recommendation choices", () => {
     json: async () => ({ success: true, data: { recommendations } }),
   });
 
+  it("identifies a failed refresh after a successful empty list", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(results()).mockResolvedValueOnce({ ok: false }));
+    render(<AIRecommendationsPage />);
+    await screen.findByText(/No recommendations yet/);
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Could not update");
+    expect(alert.textContent).not.toContain("previous picks");
+  });
+
   it.each([{ ok: false, status: 500 }, { ok: true, json: async () => ({ success: false }) }])(
     "keeps the previous choice on error and respects Clear on retry",
     async (failure) => {

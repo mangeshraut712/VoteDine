@@ -14,7 +14,7 @@ interface AIRecommendation {
 }
 
 interface AIRecommendationsProps {
-  recommendations: AIRecommendation[];
+  recommendations: AIRecommendation[] | null;
   pickedId: number | null;
   pickedButton: Ref<HTMLButtonElement>;
   onAcceptRecommendation: (restaurantId: number) => void;
@@ -24,7 +24,7 @@ interface AIRecommendationsProps {
 }
 
 export default function AIRecommendations({
-  recommendations,
+  recommendations: lastResult,
   pickedId,
   pickedButton,
   onAcceptRecommendation,
@@ -32,6 +32,12 @@ export default function AIRecommendations({
   isLoading = false,
   loadFailed,
 }: AIRecommendationsProps) {
+  const recommendations = lastResult ?? [];
+  const errorMessage = lastResult === null
+    ? "Could not load recommendations."
+    : recommendations.length
+      ? "Could not update recommendations. Showing previous picks."
+      : "Could not update recommendations.";
   return (
     <div className="bg-white border border-gray-100 rounded-2xl p-4 sm:p-6">
       {/* Header */}
@@ -59,9 +65,7 @@ export default function AIRecommendations({
 
       {loadFailed && (
         <p role="alert" className="mb-4 text-sm text-red-700">
-          {recommendations.length
-            ? "Could not update recommendations. Showing previous picks. Select Refresh to retry."
-            : "Could not load recommendations. Select Refresh to retry."}
+          {errorMessage} Select Refresh to retry.
         </p>
       )}
 
