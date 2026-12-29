@@ -19,6 +19,24 @@ describe("room create and join errors", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each(["a", "🍜"])("keeps an overlong room name editable and accepts 100 trimmed %s characters", async (character) => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ success: true, data: { code: "FRIDAY01" } })));
+    render(<RoomsPage />);
+    const field = screen.getByLabelText<HTMLInputElement>("Room Name");
+    const valid = character.repeat(100);
+    fireEvent.change(field, { target: { value: valid + "x" } });
+    fireEvent.submit(field.closest("form")!);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(field.value).toBe(valid + "x");
+    expect(screen.getByRole("alert").textContent).toContain("100");
+
+    fireEvent.change(field, { target: { value: " " + valid + " " } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.submit(field.closest("form")!);
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/rooms/FRIDAY01"));
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["room12345", "room123", "roo!1234", "ß123456"])(
     "keeps the entire invalid code %s editable and accepts a correction",
     async (value) => {
