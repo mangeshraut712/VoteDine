@@ -59,6 +59,7 @@ export default function VoiceAssistant() {
   const [supported, setSupported] = useState(true);
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState("");
+  const [speechError, setSpeechError] = useState("");
   const active = useRef(false);
   const recognitionRef = useRef<SpeechRecognitionInterface | null>(null);
 
@@ -104,7 +105,17 @@ export default function VoiceAssistant() {
       active.current = false;
       setListening(false);
     };
-    recognition.onerror = finish;
+    recognition.onerror = (event) => {
+      finish();
+      const code = "error" in event ? event.error : undefined;
+      if (code === "not-allowed") {
+        setSpeechError("Voice access was denied. Check microphone permissions for this site, then try again.");
+      } else if (code === "service-not-allowed") {
+        setSpeechError("This browser blocked speech recognition. Check voice and microphone settings or try another browser.");
+      } else if (code !== "aborted") {
+        setSpeechError("Speech recognition stopped. Try listening again.");
+      }
+    };
     recognition.onend = finish;
 
     recognitionRef.current = recognition;
@@ -129,7 +140,13 @@ export default function VoiceAssistant() {
       setListening(false);
     } else {
       setTranscript("");
-      recognitionRef.current.start();
+      setSpeechError("");
+      try {
+        recognitionRef.current.start();
+      } catch {
+        setSpeechError("Listening could not start. Check microphone access and try again.");
+        return;
+      }
       active.current = true;
       setListening(true);
     }
@@ -167,6 +184,10 @@ export default function VoiceAssistant() {
           </span>
         )}
       </div>
+
+      {speechError && (
+        <p role="alert" className="mb-4 text-sm text-red-700">{speechError}</p>
+      )}
 
       {/* Controls */}
       <div className="flex items-center gap-3 mb-4">
