@@ -16,7 +16,7 @@ import {
   Minus,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { demoAnalytics, isDemoMode } from "@/lib/demo";
+import { getDemoAnalytics, isDemoMode } from "@/lib/demo";
 import { apiUrl } from "@/lib/api";
 import { barHeightPercent, formatUtcWeekday, trendDirection, trendPercentChange } from "@/lib/analytics";
 
@@ -42,7 +42,7 @@ interface AnalyticsData {
 
 const fetchAnalytics = async (): Promise<AnalyticsData> => {
   if (isDemoMode) {
-    return demoAnalytics;
+    return getDemoAnalytics();
   }
   const res = await fetch(apiUrl("/api/analytics/overview"));
   if (!res.ok) throw new Error("Failed to fetch analytics");
