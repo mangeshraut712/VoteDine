@@ -19,12 +19,23 @@ describe("demo catalog", () => {
     expect(match?.categories.map(({ title }) => title)).toContain(cuisine);
   });
 
-  it("ends the demo week on the current UTC day across New Year", () => {
-    const now = new Date("2027-01-01T00:01:00Z");
+  it.each([
+    ["2027-01-01T00:01:00Z", "2026-12-26"],
+    ["2027-01-01T23:30:00Z", "2026-12-26"],
+    ["2027-03-01T00:00:00Z", "2027-02-23"],
+    ["2028-02-29T23:59:59Z", "2028-02-23"],
+    ["2028-03-01T00:00:00Z", "2028-02-24"],
+  ])("returns a full UTC week ending on %s without mutating the input", (instant, start) => {
+    const now = new Date(instant);
     const { votingTrends } = getDemoAnalytics(now);
-    expect(votingTrends[0]).toEqual({ date: "2026-12-26", votes: 42 });
-    expect(votingTrends[6]).toEqual({ date: "2027-01-01", votes: 91 });
-    expect(now.toISOString()).toBe("2027-01-01T00:01:00.000Z");
+    const day = new Date(start + "T00:00:00Z");
+    const expected = [42, 55, 61, 48, 73, 80, 91].map((votes) => {
+      const date = day.toISOString().slice(0, 10);
+      day.setUTCDate(day.getUTCDate() + 1);
+      return { date, votes };
+    });
+    expect(votingTrends).toEqual(expected);
+    expect(now.getTime()).toBe(Date.parse(instant));
   });
 
   it("includes recommendation and analytics samples for demo mode", () => {

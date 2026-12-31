@@ -32,6 +32,9 @@ export const demoRecommendations = [
 
 // Match the API's seven UTC buckets even when the static demo was built last year.
 export function getDemoAnalytics(now = new Date()) {
+  const votesByDay = [42, 55, 61, 48, 73, 80, 91];
+  const dayMs = 86_400_000;
+  const start = now.getTime() - (votesByDay.length - 1) * dayMs;
   return {
     totalRooms: 128,
     activeRooms: 14,
@@ -41,11 +44,10 @@ export function getDemoAnalytics(now = new Date()) {
       roomsChange: 8,
       votesChange: 12,
     },
-    votingTrends: [42, 55, 61, 48, 73, 80, 91].map((votes, index, week) => {
-      const day = new Date(now);
-      day.setUTCDate(day.getUTCDate() - (week.length - 1 - index));
-      return { date: day.toISOString().slice(0, 10), votes };
-    }),
+    votingTrends: votesByDay.map((votes, index) => ({
+      date: new Date(start + index * dayMs).toISOString().slice(0, 10),
+      votes,
+    })),
     topRestaurants: [
       { name: "Sunset Tacos", votes: 214, cuisine: "Mexican" },
       { name: "Harbor Ramen", votes: 187, cuisine: "Japanese" },
