@@ -30,30 +30,29 @@ export const demoRecommendations = [
   },
 ];
 
-export const demoAnalytics = {
-  totalRooms: 128,
-  activeRooms: 14,
-  totalVotes: 1842,
-  topCuisine: "Thai",
-  trends: {
-    roomsChange: 8,
-    votesChange: 12,
-  },
-  votingTrends: [
-    { date: "2026-08-31", votes: 42 },
-    { date: "2026-09-01", votes: 55 },
-    { date: "2026-09-02", votes: 61 },
-    { date: "2026-09-03", votes: 48 },
-    { date: "2026-09-04", votes: 73 },
-    { date: "2026-09-05", votes: 80 },
-    { date: "2026-09-06", votes: 91 },
-  ],
-  topRestaurants: [
-    { name: "Sunset Tacos", votes: 214, cuisine: "Mexican" },
-    { name: "Harbor Ramen", votes: 187, cuisine: "Japanese" },
-    { name: "Green Bowl Co.", votes: 156, cuisine: "Healthy" },
-  ],
-};
+// Match the API's seven UTC buckets even when the static demo was built last year.
+export function getDemoAnalytics(now = new Date()) {
+  return {
+    totalRooms: 128,
+    activeRooms: 14,
+    totalVotes: 1842,
+    topCuisine: "Thai",
+    trends: {
+      roomsChange: 8,
+      votesChange: 12,
+    },
+    votingTrends: [42, 55, 61, 48, 73, 80, 91].map((votes, index, week) => {
+      const day = new Date(now);
+      day.setUTCDate(day.getUTCDate() - (week.length - 1 - index));
+      return { date: day.toISOString().slice(0, 10), votes };
+    }),
+    topRestaurants: [
+      { name: "Sunset Tacos", votes: 214, cuisine: "Mexican" },
+      { name: "Harbor Ramen", votes: 187, cuisine: "Japanese" },
+      { name: "Green Bowl Co.", votes: 156, cuisine: "Healthy" },
+    ],
+  };
+}
 
 export const demoRoom = {
   name: "Friday Night Demo",
