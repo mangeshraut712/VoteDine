@@ -39,6 +39,10 @@ function RoomForm({ invite }: { invite: string }) {
     e.preventDefault();
     const form = e.currentTarget;
     if (isLoading || !roomName.trim()) return;
+    if (Array.from(roomName.trim()).length > 100) {
+      setError("Use 100 characters or fewer for the room name.");
+      return;
+    }
 
     setIsLoading(true);
     setError(null);
@@ -173,7 +177,10 @@ function RoomForm({ invite }: { invite: string }) {
                   id="roomName"
                   placeholder="e.g., Friday Night Dinner"
                   value={roomName}
-                  onChange={(e) => setRoomName(e.target.value)}
+                  onChange={(e) => {
+                    setRoomName(e.target.value);
+                    setError(null);
+                  }}
                   className="h-12 rounded-xl border-gray-200 focus:border-orange-500 focus:ring-orange-500/20"
                   readOnly={isLoading}
                   required
